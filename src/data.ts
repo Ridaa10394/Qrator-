@@ -67,6 +67,54 @@ export const welcomeFacts = [
   { label: 'Cadence', value: 'Twice weekly' },
 ];
 
+// ---- Creator DNA (output of the analyze-dna Edge Function) ----
+export interface CreatorDNA {
+  niche: string | null;
+  target_audience: string | null;
+  tone: { value: string; evidence: string[] } | null;
+  catchphrases: { phrase: string; evidence: string[] }[];
+  intro_style: { pattern: string; evidence: string[] } | null;
+  outro_style: { pattern: string; evidence: string[] } | null;
+  signature_vocabulary: { words: string[]; evidence: string[] } | null;
+  video_formats: { format: string; evidence: string[] }[];
+  title_patterns: { observations: string[]; examples: string[] } | null;
+}
+
+export interface ChannelInfo {
+  title: string;
+  handle: string;
+  thumbnail: string | null;
+  subscribers: number;
+  videoCount: number;
+  analyzedVideos: number;
+}
+
+// Map the rich DNA into the {label,value,dot} cards the Profile screen already renders.
+// Falls back to the static `traits` when there's no DNA yet.
+export function dnaToTraits(dna: CreatorDNA | null, cadence?: string | null): typeof traits {
+  if (!dna) return traits;
+  const out: typeof traits = [];
+  if (dna.tone?.value) out.push({ label: 'Tone', value: dna.tone.value, dot: '#25344F' });
+  if (dna.catchphrases?.length)
+    out.push({ label: 'Signature phrases', value: dna.catchphrases.map((c) => `“${c.phrase}”`).join(' · '), dot: '#632024' });
+  if (dna.video_formats?.length)
+    out.push({ label: 'Best formats', value: dna.video_formats.map((f) => f.format).join(' · '), dot: '#6F4D38' });
+  if (dna.target_audience) out.push({ label: 'Audience', value: dna.target_audience, dot: '#617891' });
+  if (cadence) out.push({ label: 'Upload rhythm', value: cadence, dot: '#9A6A4B' });
+  return out.length ? out : traits;
+}
+
+// Map the DNA into the 3 {label,value} facts the Welcome screen renders.
+export function dnaToWelcomeFacts(dna: CreatorDNA | null): typeof welcomeFacts {
+  if (!dna) return welcomeFacts;
+  const out: typeof welcomeFacts = [];
+  if (dna.tone?.value) out.push({ label: 'Voice', value: dna.tone.value });
+  if (dna.video_formats?.length)
+    out.push({ label: 'Best formats', value: dna.video_formats.slice(0, 2).map((f) => f.format).join(', ') });
+  if (dna.niche) out.push({ label: 'Niche', value: dna.niche });
+  return out.length ? out : welcomeFacts;
+}
+
 export const coachFeed = [
   { icon: 'M4 19V5M4 19h16M8 16l3.5-4 3 2.5L20 8', iconColor: '#6F4D38', iconBg: '#EFE6DA', title: 'Tutorials beat reviews by 30%', body: "Lean into how-to formats this month — they're your strongest.", time: '2h' },
   { icon: 'M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18Z', iconColor: '#25344F', iconBg: '#E7ECF1', title: 'Post between 6–8 PM', body: 'Your last 9 uploads in this window got 2.1× first-hour views.', time: 'Today' },
@@ -77,7 +125,26 @@ export const coachFeed = [
 export function buildSteps(userType: 'new' | 'established') {
   return userType === 'new'
     ? ['Setting your starter tone', 'Sketching formats to try', 'Drafting your audience', 'Shaping your signature voice', 'Finishing your starter DNA']
-    : ['Reading 247 video titles', 'Studying your tone & pacing', 'Mapping your top formats', 'Profiling your audience', 'Finding your signature phrases'];
+    : ['Reading your channel', 'Fetching captions on-device', 'Distilling your Creator DNA'];
+}
+
+// Real, data-driven labels for the established-creator build screen. Each entry maps 1:1 to a
+// real pipeline phase (channel-metadata → on-device captions → analyze-dna), with live numbers
+// pulled from state — no hardcoded counts.
+export function buildingSteps(args: {
+  userType: 'new' | 'established';
+  channelTitle?: string | null;
+  capDone?: number;
+  capTotal?: number;
+}): string[] {
+  if (args.userType === 'new') return buildSteps('new');
+  const total = args.capTotal || 0;
+  const done = args.capDone || 0;
+  return [
+    args.channelTitle ? `Reading ${args.channelTitle}` : 'Reading your channel',
+    total ? `Fetching captions · ${done}/${total}` : 'Fetching captions on-device',
+    'Distilling your Creator DNA',
+  ];
 }
 
 export function greeting(f: Feature) {

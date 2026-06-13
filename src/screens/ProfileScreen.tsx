@@ -3,14 +3,18 @@ import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import Orb from '../components/Orb';
-import { traits } from '../data';
+import { dnaToTraits } from '../data';
 import { fonts, palette } from '../theme';
 import { ScreenProps } from './props';
 
 export default function ProfileScreen({ s, a }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const p = s.profile;
-  const meta = s.userType === 'new' ? 'Starter DNA' : '247 videos analyzed';
+  const meta = s.channelInfo
+    ? `${s.channelInfo.analyzedVideos} videos analyzed`
+    : s.userType === 'new'
+    ? 'Starter DNA'
+    : 'Creator DNA';
 
   return (
     <ScrollView
@@ -27,7 +31,7 @@ export default function ProfileScreen({ s, a }: ScreenProps) {
             <Icon d="M5 18.5 4 20l1.5-1L17 7.5 16.5 7 5 18.5ZM15 5.5l3 3" size={14} color={palette.canvas} />
             <Text style={{ fontFamily: fonts.uiBold, fontSize: 13, color: palette.canvas }}>Edit profile</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={{ borderWidth: 1, borderColor: palette.lineInput, backgroundColor: palette.surface, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 13 }}>
+          <TouchableOpacity onPress={a.retrainDNA} style={{ borderWidth: 1, borderColor: palette.lineInput, backgroundColor: palette.surface, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 13 }}>
             <Text style={{ fontFamily: fonts.uiBold, fontSize: 13, color: palette.ink }}>Retrain DNA</Text>
           </TouchableOpacity>
         </View>
@@ -49,7 +53,7 @@ export default function ProfileScreen({ s, a }: ScreenProps) {
 
       <Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, letterSpacing: 1, color: palette.faint, marginTop: 22, marginHorizontal: 2, marginBottom: 11 }}>YOUR CREATOR DNA</Text>
       <View style={{ gap: 11 }}>
-        {traits.map((t) => (
+        {dnaToTraits(s.dna, s.cadence).map((t) => (
           <View key={t.label} style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, borderRadius: 18, paddingVertical: 15, paddingHorizontal: 17 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 5 }}>
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: t.dot }} />

@@ -46,6 +46,9 @@ export default function HandleScreen({ s, a }: ScreenProps) {
           <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: palette.faint, marginTop: 12, marginHorizontal: 2, lineHeight: 18 }}>
             Read-only access · we never post on your behalf.
           </Text>
+          {s.analyzeError ? (
+            <Text style={{ fontFamily: fonts.uiSemi, fontSize: 13, color: palette.caputMortuum, marginTop: 12, marginHorizontal: 2 }}>{s.analyzeError}</Text>
+          ) : null}
         </View>
 
         <TouchableOpacity

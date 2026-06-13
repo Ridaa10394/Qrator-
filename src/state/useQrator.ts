@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
+  ChannelInfo,
+  CreatorDNA,
   Feature,
   Item,
   Kind,
@@ -10,6 +12,7 @@ import {
   makeItem,
 } from '../data';
 import { supabase } from '../lib/supabase';
+import { fetchCaptions } from '../lib/captions';
 
 export type Screen =
   | 'splash' | 'login' | 'signup' | 'connect' | 'handle' | 'starter' | 'building'
@@ -56,6 +59,14 @@ export interface QState {
   authError: string | null;
   userId: string | null;
   handle: string;
+  personaId: string | null;
+  channelId: string | null;
+  dna: CreatorDNA | null;
+  cadence: string | null;
+  channelInfo: ChannelInfo | null;
+  analyzeError: string | null;
+  capDone: number;
+  capTotal: number;
   suName: string;
   suEmail: string;
   suPass: string;
@@ -100,6 +111,14 @@ const initialState: QState = {
   authError: null,
   userId: null,
   handle: '',
+  personaId: null,
+  channelId: null,
+  dna: null,
+  cadence: null,
+  channelInfo: null,
+  analyzeError: null,
+  capDone: 0,
+  capTotal: 0,
   suName: '',
   suEmail: '',
   suPass: '',
@@ -171,10 +190,33 @@ export function useQrator() {
   // ---- auth session bootstrap ----
   useEffect(() => {
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(async ({ data }) => {
       if (!active) return;
       sessionRef.current = data.session;
-      if (data.session) set({ userId: data.session.user.id });
+      const uid = data.session?.user.id;
+      if (!uid) return;
+      set({ userId: uid });
+      // Hydrate profile + the latest ready Creator DNA so returning users keep their DNA.
+      const [{ data: prof }, { data: persona }] = await Promise.all([
+        supabase.from('profiles').select('name,handle,email,bio,user_type').eq('id', uid).maybeSingle(),
+        supabase.from('personas').select('*').eq('user_id', uid).eq('status', 'ready')
+          .order('updated_at', { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      if (!active) return;
+      setFn((s) => ({
+        profile: {
+          ...s.profile,
+          name: prof?.name || s.profile.name,
+          email: prof?.email || s.profile.email,
+          handle: prof?.handle || s.profile.handle,
+          bio: prof?.bio || s.profile.bio,
+        },
+        userType: (prof?.user_type as UserType) || s.userType,
+        dna: (persona?.traits as CreatorDNA) ?? s.dna,
+        cadence: persona?.cadence ?? s.cadence,
+        personaId: persona?.id ?? s.personaId,
+        channelId: persona?.channel_id ?? s.channelId,
+      }));
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       sessionRef.current = session;
@@ -184,7 +226,7 @@ export function useQrator() {
       active = false;
       sub.subscription.unsubscribe();
     };
-  }, [set]);
+  }, [set, setFn]);
 
   // ---- splash ----
   const leaveSplash = () =>
@@ -254,12 +296,58 @@ export function useQrator() {
   };
 
   // ---- youtube handle ----
-  const goHandle = () => set({ screen: 'handle' });
+  const goHandle = () => set({ screen: 'handle', analyzeError: null });
   const backToConnect = () => set({ screen: 'connect' });
-  const onHandle = (v: string) => set({ handle: v.replace(/[^a-zA-Z0-9_.-]/g, '') });
+  const onHandle = (v: string) => set({ handle: v.replace(/[^a-zA-Z0-9_.-]/g, ''), analyzeError: null });
+
+  // Existing-creator DNA handshake: metadata (backend) -> captions (device) -> analyze-dna (backend).
+  const runAnalysis = async (handle: string) => {
+    clearTimers();
+    // 3 real phases drive buildStep: 0=reading channel, 1=fetching captions, 2=distilling DNA.
+    set({ userType: 'established', screen: 'building', buildStep: 0, capDone: 0, capTotal: 0, analyzeError: null });
+    try {
+      const { data: meta, error: e1 } = await supabase.functions.invoke('channel-metadata', { body: { handle } });
+      if (e1) throw new Error(e1.message || 'Could not read that channel');
+      if (!meta || meta.error) throw new Error(meta?.error || 'Could not read that channel');
+
+      const ids: string[] = (meta.videos || []).map((v: { youtube_video_id: string }) => v.youtube_video_id);
+      // Phase 1 done (channel read); phase 2 (captions) begins with a real target count.
+      set({ buildStep: 1, personaId: meta.personaId, channelId: meta.channelId, channelInfo: meta.channel, capDone: 0, capTotal: ids.length });
+
+      const caps = await fetchCaptions(ids, (done, total) => set({ capDone: done, capTotal: total }));
+      set({ buildStep: 2 }); // captions done; phase 3 (Gemini) begins
+
+      const { data: res, error: e2 } = await supabase.functions.invoke('analyze-dna', {
+        body: { personaId: meta.personaId, channelId: meta.channelId, transcripts: caps },
+      });
+      if (e2) throw new Error(e2.message || 'DNA analysis failed');
+      if (!res || res.error) throw new Error(res?.error || 'DNA analysis failed');
+
+      // Persist the creator's own handle so it survives reloads.
+      const uid = stateRef.current.userId;
+      if (uid) supabase.from('profiles').update({ handle }).eq('id', uid).then(() => {});
+
+      set({ buildStep: 3, dna: res.dna, cadence: res.cadence });
+      setFn((s) => ({ profile: { ...s.profile, handle } }));
+      pushT(setTimeout(() => set({ screen: 'welcome' }), 500));
+    } catch (err) {
+      set({ analyzeError: String((err as Error).message || err), screen: 'handle' });
+      toast('Analysis failed — try again');
+    }
+  };
+
   const submitHandle = () => {
-    if (!(stateRef.current.handle || '').trim()) return;
-    connect('established');
+    const handle = (stateRef.current.handle || '').trim();
+    if (!handle) return;
+    runAnalysis(handle);
+  };
+  const retrainDNA = () => {
+    const handle = (stateRef.current.profile.handle || stateRef.current.handle || '').trim();
+    if (!handle) {
+      set({ screen: 'handle' });
+      return;
+    }
+    runAnalysis(handle);
   };
 
   // ---- starter DNA ----
@@ -519,7 +607,7 @@ export function useQrator() {
       leaveSplash,
       onEmail, onPassword, doLogin, logout, googleComingSoon, connect, enterApp,
       goSignup, backToLogin, onSu, submitSignup,
-      goHandle, backToConnect, onHandle, submitHandle,
+      goHandle, backToConnect, onHandle, submitHandle, retrainDNA,
       goStarter, toggleSel, submitStarter,
       openProfileEdit, onP, saveProfile, cancelProfile,
       goTab, backHome, openFeature, onChatInput, sendChat, pickImport, removeImport, removePhoto,
