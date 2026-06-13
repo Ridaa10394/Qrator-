@@ -1,0 +1,104 @@
+import { useFonts } from 'expo-font';
+import {
+  Newsreader_400Regular,
+  Newsreader_500Medium,
+  Newsreader_500Medium_Italic,
+  Newsreader_600SemiBold,
+  Newsreader_600SemiBold_Italic,
+} from '@expo-google-fonts/newsreader';
+import {
+  HankenGrotesk_400Regular,
+  HankenGrotesk_500Medium,
+  HankenGrotesk_600SemiBold,
+  HankenGrotesk_700Bold,
+  HankenGrotesk_800ExtraBold,
+} from '@expo-google-fonts/hanken-grotesk';
+import { YesevaOne_400Regular } from '@expo-google-fonts/yeseva-one';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import React, { useCallback } from 'react';
+import { View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import BottomNav from './src/components/BottomNav';
+import { AttachSheet, CameraOverlay, PickerSheet, Toast, VoiceOverlay } from './src/components/Overlays';
+import BuildingScreen from './src/screens/BuildingScreen';
+import CoachScreen from './src/screens/CoachScreen';
+import ConnectScreen from './src/screens/ConnectScreen';
+import EditorScreen from './src/screens/EditorScreen';
+import FeatureChatScreen from './src/screens/FeatureChatScreen';
+import HomeScreen from './src/screens/HomeScreen';
+import LibraryScreen from './src/screens/LibraryScreen';
+import LoginScreen from './src/screens/LoginScreen';
+import PrompterScreen from './src/screens/PrompterScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
+import TeleprompterScreen from './src/screens/TeleprompterScreen';
+import WelcomeScreen from './src/screens/WelcomeScreen';
+import { useQrator } from './src/state/useQrator';
+import { palette } from './src/theme';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+const SCREENS: Record<string, React.ComponentType<any>> = {
+  login: LoginScreen,
+  connect: ConnectScreen,
+  building: BuildingScreen,
+  welcome: WelcomeScreen,
+  home: HomeScreen,
+  feature: FeatureChatScreen,
+  teleprompter: TeleprompterScreen,
+  prompter: PrompterScreen,
+  editor: EditorScreen,
+  coach: CoachScreen,
+  profile: ProfileScreen,
+  library: LibraryScreen,
+};
+
+const NAV_SCREENS = ['home', 'library', 'coach', 'profile'];
+
+export default function App() {
+  const [loaded] = useFonts({
+    Newsreader_400Regular,
+    Newsreader_500Medium,
+    Newsreader_500Medium_Italic,
+    Newsreader_600SemiBold,
+    Newsreader_600SemiBold_Italic,
+    HankenGrotesk_400Regular,
+    HankenGrotesk_500Medium,
+    HankenGrotesk_600SemiBold,
+    HankenGrotesk_700Bold,
+    HankenGrotesk_800ExtraBold,
+    YesevaOne_400Regular,
+  });
+
+  const { state, actions } = useQrator();
+
+  const onReady = useCallback(() => {
+    if (loaded) SplashScreen.hideAsync().catch(() => {});
+  }, [loaded]);
+
+  if (!loaded) return null;
+
+  const Screen = SCREENS[state.screen] || HomeScreen;
+  const showNav = NAV_SCREENS.includes(state.screen);
+  const darkBg = state.screen === 'prompter' || state.showCamera;
+  const bg = state.screen === 'prompter' ? palette.bezel : palette.canvas;
+
+  return (
+    <SafeAreaProvider>
+      <View style={{ flex: 1, backgroundColor: bg }} onLayout={onReady}>
+        <Screen s={state} a={actions} />
+        {showNav && <BottomNav s={state} a={actions} />}
+
+        {/* overlays (self-hide based on state) */}
+        <PickerSheet s={state} a={actions} />
+        <AttachSheet s={state} a={actions} />
+        <VoiceOverlay s={state} a={actions} />
+        <CameraOverlay s={state} a={actions} />
+        <Toast s={state} a={actions} />
+
+        <StatusBar style={darkBg ? 'light' : 'dark'} />
+      </View>
+    </SafeAreaProvider>
+  );
+}

@@ -1,0 +1,376 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Feature,
+  Item,
+  Kind,
+  SEED_ITEMS,
+  buildSteps,
+  greeting,
+  makeItem,
+} from '../data';
+
+export type Screen =
+  | 'login' | 'connect' | 'building' | 'welcome' | 'home' | 'feature'
+  | 'teleprompter' | 'prompter' | 'editor' | 'coach' | 'profile' | 'library';
+export type Tab = 'home' | 'library' | 'coach' | 'profile';
+export type UserType = 'new' | 'established';
+
+export interface Message {
+  id: string;
+  role: 'user' | 'ai';
+  kind: 'text' | 'import' | 'photo' | 'typing' | 'card';
+  text?: string;
+  srcKind?: Kind;
+  itemId?: string;
+}
+
+export interface EditDraft {
+  title?: string;
+  ideasText?: string;
+  hook?: string;
+  intro?: string;
+  pointsText?: string;
+  cta?: string;
+  desc?: string;
+  tagsText?: string;
+}
+
+export interface QState {
+  screen: Screen;
+  userType: UserType;
+  email: string;
+  password: string;
+  buildStep: number;
+  activeTab: Tab;
+  homeTab: 'ideas' | 'scripts' | 'seo';
+  feature: Feature;
+  chats: Record<string, Message[]>;
+  items: Record<string, Item>;
+  saved: string[];
+  chatInput: string;
+  pendingPhoto: boolean;
+  pendingImport: string | null;
+  voiceText: string;
+  showPicker: boolean;
+  showAttach: boolean;
+  showVoice: boolean;
+  showCamera: boolean;
+  showToast: boolean;
+  toastText: string;
+  editId: string | null;
+  editScope: 'feature' | 'library' | null;
+  editKind: Kind | null;
+  editDraft: EditDraft;
+  promptId: string | null;
+  promptPlaying: boolean;
+  promptSpeed: number;
+  promptFont: number;
+  promptMirror: boolean;
+}
+
+const initialState: QState = {
+  screen: 'login',
+  userType: 'established',
+  email: '',
+  password: '',
+  buildStep: 0,
+  activeTab: 'home',
+  homeTab: 'ideas',
+  feature: 'idea',
+  chats: {},
+  items: { ...SEED_ITEMS },
+  saved: ['i1', 's1', 'q1'],
+  chatInput: '',
+  pendingPhoto: false,
+  pendingImport: null,
+  voiceText: '',
+  showPicker: false,
+  showAttach: false,
+  showVoice: false,
+  showCamera: false,
+  showToast: false,
+  toastText: '',
+  editId: null,
+  editScope: null,
+  editKind: null,
+  editDraft: {},
+  promptId: null,
+  promptPlaying: false,
+  promptSpeed: 2,
+  promptFont: 34,
+  promptMirror: false,
+};
+
+export function useQrator() {
+  const [state, setState] = useState<QState>(initialState);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  const set = useCallback((patch: Partial<QState>) => setState((s) => ({ ...s, ...patch })), []);
+  const setFn = useCallback((fn: (s: QState) => Partial<QState>) => setState((s) => ({ ...s, ...fn(s) })), []);
+
+  // ---- timers ----
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const idc = useRef(100);
+  const nid = () => 'id' + ++idc.current;
+
+  const pushT = (id: ReturnType<typeof setTimeout>) => {
+    timers.current.push(id);
+    return id;
+  };
+  const clearTimers = useCallback(() => {
+    timers.current.forEach((id) => {
+      clearTimeout(id);
+      clearInterval(id as unknown as ReturnType<typeof setInterval>);
+    });
+    timers.current = [];
+  }, []);
+  useEffect(() => () => clearTimers(), [clearTimers]);
+
+  // ---- auth ----
+  const onEmail = (v: string) => set({ email: v });
+  const onPassword = (v: string) => set({ password: v });
+  const doLogin = () => {
+    clearTimers();
+    set({ screen: 'connect' });
+  };
+
+  const connect = (type: UserType) => {
+    clearTimers();
+    set({ userType: type, screen: 'building', buildStep: 0 });
+    const total = buildSteps(type).length;
+    pushT(
+      setInterval(() => {
+        setFn((s) => {
+          const n = s.buildStep + 1;
+          if (n > total) {
+            clearTimers();
+            pushT(setTimeout(() => set({ screen: 'welcome' }), 460));
+            return { buildStep: total };
+          }
+          return { buildStep: n };
+        });
+      }, 740),
+    );
+  };
+
+  const enterApp = () => {
+    clearTimers();
+    set({ screen: 'home', activeTab: 'home' });
+  };
+
+  // ---- nav ----
+  const goTab = (t: Tab) => {
+    clearTimers();
+    set({ screen: t, activeTab: t, showPicker: false });
+  };
+  const backHome = () => {
+    clearTimers();
+    set({ screen: 'home', activeTab: 'home', chatInput: '', pendingPhoto: false, pendingImport: null });
+  };
+
+  // ---- chat ----
+  const openFeature = (f: Feature) => {
+    clearTimers();
+    if (f === 'teleprompter') {
+      set({ screen: 'teleprompter', activeTab: 'home', showPicker: false });
+      return;
+    }
+    setFn((s) => {
+      const chats = { ...s.chats };
+      if (!chats[f]) chats[f] = [{ id: 'g' + f, role: 'ai', kind: 'text', text: greeting(f) }];
+      return {
+        screen: 'feature', feature: f, chats, chatInput: '',
+        pendingPhoto: false, pendingImport: null, showPicker: false, showAttach: false,
+      };
+    });
+  };
+
+  const onChatInput = (v: string) => set({ chatInput: v });
+
+  const deliver = (f: Feature, prompt: string, src: Item | null) => {
+    const itemId = nid();
+    const item = makeItem(f, prompt, itemId, src);
+    setFn((s) => {
+      const items = { ...s.items, [itemId]: item };
+      const chats = { ...s.chats };
+      const list = (chats[f] || []).filter((m) => m.id !== 'typing');
+      list.push({ id: nid(), role: 'ai', kind: 'card', itemId });
+      chats[f] = list;
+      return { items, chats };
+    });
+  };
+
+  const sendChat = () => {
+    const s = stateRef.current;
+    const f = s.feature;
+    const txt = (s.chatInput || '').trim();
+    const hasPhoto = s.pendingPhoto;
+    const impId = s.pendingImport;
+    if (!txt && !hasPhoto && !impId) return;
+    const src = impId ? s.items[impId] : null;
+    const chats = { ...s.chats };
+    const list = [...(chats[f] || [])];
+    if (impId && src) list.push({ id: nid(), role: 'user', kind: 'import', srcKind: src.kind, text: src.title });
+    if (hasPhoto) list.push({ id: nid(), role: 'user', kind: 'photo', text: txt || '' });
+    else if (txt) list.push({ id: nid(), role: 'user', kind: 'text', text: txt });
+    list.push({ id: 'typing', role: 'ai', kind: 'typing' });
+    chats[f] = list;
+    set({ chats, chatInput: '', pendingPhoto: false, pendingImport: null });
+    clearTimers();
+    const prompt = txt || (src ? src.title : '');
+    pushT(setTimeout(() => deliver(f, prompt, src), 1500));
+  };
+
+  const pickImport = (srcId: string) => {
+    if (!stateRef.current.items[srcId]) return;
+    set({ pendingImport: srcId, showAttach: false });
+  };
+  const removeImport = () => set({ pendingImport: null });
+  const removePhoto = () => set({ pendingPhoto: false });
+
+  // ---- save / toast ----
+  const toast = (text: string) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    set({ showToast: true, toastText: text });
+    toastTimer.current = setTimeout(() => set({ showToast: false }), 1800);
+  };
+  const saveItem = (itemId: string) => {
+    setFn((s) => ({ saved: s.saved.includes(itemId) ? s.saved : [itemId, ...s.saved] }));
+    toast('Saved to Library');
+  };
+
+  // ---- voice ----
+  const openVoice = () => {
+    clearTimers();
+    const s = stateRef.current;
+    const samples: Record<string, string> = {
+      idea: 'My channel is about AI tools for learning',
+      script: 'A video about AI in education',
+      seo: 'Best AI study tools in 2026',
+    };
+    const phrase = samples[s.feature] || 'My next video idea';
+    set({ showVoice: true, voiceText: '' });
+    let i = 0;
+    const iv = setInterval(() => {
+      i++;
+      set({ voiceText: phrase.slice(0, i) });
+      if (i >= phrase.length) clearInterval(iv);
+    }, 52);
+    pushT(iv);
+  };
+  // Per the user's final spec: voice only sends when they tap send in the overlay.
+  const stopVoice = () => {
+    clearTimers();
+    const text = (stateRef.current.voiceText || '').trim();
+    set({ showVoice: false, chatInput: text });
+    if (text) pushT(setTimeout(() => sendChat(), 60));
+  };
+
+  // ---- camera ----
+  const openCamera = () => set({ showCamera: true, showAttach: false });
+  const closeCamera = () => set({ showCamera: false });
+  const capturePhoto = () => set({ showCamera: false, pendingPhoto: true });
+
+  // ---- sheets ----
+  const openPicker = () => set({ showPicker: true });
+  const closePicker = () => set({ showPicker: false });
+  const openAttach = () => set({ showAttach: true });
+  const closeAttach = () => set({ showAttach: false });
+
+  // ---- editor ----
+  const openEditor = (id: string, scope: 'feature' | 'library') => {
+    const it = stateRef.current.items[id];
+    if (!it) return;
+    const d: EditDraft = { title: it.title };
+    if (it.kind === 'idea') d.ideasText = (it.ideas || []).join('\n');
+    if (it.kind === 'script') {
+      d.hook = it.hook;
+      d.intro = it.intro;
+      d.pointsText = (it.points || []).join('\n');
+      d.cta = it.cta;
+    }
+    if (it.kind === 'seo') {
+      d.title = it.seoTitle || it.title;
+      d.desc = it.desc;
+      d.tagsText = (it.tags || []).join(', ');
+    }
+    clearTimers();
+    set({ screen: 'editor', editId: id, editScope: scope, editKind: it.kind, editDraft: d, showPicker: false });
+  };
+  const setDraft = (k: keyof EditDraft, v: string) => setFn((s) => ({ editDraft: { ...s.editDraft, [k]: v } }));
+  const saveEdit = () => {
+    const s = stateRef.current;
+    const id = s.editId!;
+    const k = s.editKind!;
+    const d = s.editDraft;
+    const prev = s.items[id] || ({} as Item);
+    const it: Item = { ...prev, id, kind: k };
+    const split = (x?: string) => (x || '').split('\n').map((v) => v.trim()).filter(Boolean);
+    if (k === 'idea') {
+      it.title = d.title || '';
+      it.ideas = split(d.ideasText);
+    }
+    if (k === 'script') {
+      it.title = d.title || '';
+      it.hook = d.hook;
+      it.intro = d.intro;
+      it.points = split(d.pointsText);
+      it.cta = d.cta;
+    }
+    if (k === 'seo') {
+      it.title = d.title || '';
+      it.seoTitle = d.title;
+      it.desc = d.desc;
+      it.tags = (d.tagsText || '').split(',').map((x) => x.trim()).filter(Boolean);
+    }
+    it.meta = 'Edited just now';
+    const back = s.editScope === 'library' ? 'library' : 'feature';
+    setFn((cur) => ({
+      items: { ...cur.items, [id]: it },
+      saved: cur.saved.includes(id) ? cur.saved : [id, ...cur.saved],
+      screen: back as Screen,
+      activeTab: back === 'library' ? 'library' : cur.activeTab,
+    }));
+    toast('Saved');
+  };
+  const cancelEdit = () => {
+    const back = stateRef.current.editScope === 'library' ? 'library' : 'feature';
+    set({ screen: back as Screen });
+  };
+
+  const toggleType = () => setFn((s) => ({ userType: s.userType === 'new' ? 'established' : 'new' }));
+
+  // ---- prompter (scroll is driven by the Prompter screen) ----
+  const openPrompter = (id: string) => set({ screen: 'prompter', promptId: id, promptPlaying: true });
+  const promptFromScript = (id: string) => {
+    clearTimers();
+    openPrompter(id);
+  };
+  const setPlaying = (v: boolean) => set({ promptPlaying: v });
+  const togglePlay = () => setFn((s) => ({ promptPlaying: !s.promptPlaying }));
+  const speedUp = () => setFn((s) => ({ promptSpeed: Math.min(6, s.promptSpeed + 1) }));
+  const speedDown = () => setFn((s) => ({ promptSpeed: Math.max(1, s.promptSpeed - 1) }));
+  const fontUp = () => setFn((s) => ({ promptFont: Math.min(54, s.promptFont + 4) }));
+  const fontDown = () => setFn((s) => ({ promptFont: Math.max(24, s.promptFont - 4) }));
+  const toggleMirror = () => setFn((s) => ({ promptMirror: !s.promptMirror }));
+  const exitPrompter = () => set({ screen: 'teleprompter', promptPlaying: false });
+
+  const setHomeTab = (t: 'ideas' | 'scripts' | 'seo') => set({ homeTab: t });
+
+  return {
+    state,
+    actions: {
+      onEmail, onPassword, doLogin, connect, enterApp,
+      goTab, backHome, openFeature, onChatInput, sendChat, pickImport, removeImport, removePhoto,
+      saveItem, openVoice, stopVoice, openCamera, closeCamera, capturePhoto,
+      openPicker, closePicker, openAttach, closeAttach,
+      openEditor, setDraft, saveEdit, cancelEdit, toggleType,
+      promptFromScript, setPlaying, togglePlay, speedUp, speedDown, fontUp, fontDown, toggleMirror, exitPrompter,
+      setHomeTab,
+    },
+  };
+}
+
+export type QActions = ReturnType<typeof useQrator>['actions'];
