@@ -10,10 +10,20 @@ import {
 } from '../data';
 
 export type Screen =
-  | 'login' | 'connect' | 'building' | 'welcome' | 'home' | 'feature'
-  | 'teleprompter' | 'prompter' | 'editor' | 'coach' | 'profile' | 'library';
+  | 'splash' | 'login' | 'signup' | 'connect' | 'handle' | 'starter' | 'building'
+  | 'welcome' | 'home' | 'feature' | 'teleprompter' | 'prompter' | 'editor'
+  | 'coach' | 'profile' | 'profileEdit' | 'library';
 export type Tab = 'home' | 'library' | 'coach' | 'profile';
 export type UserType = 'new' | 'established';
+
+export interface Profile {
+  name: string;
+  email: string;
+  handle: string;
+  bio: string;
+}
+export type SelKey = 'tone' | 'niche' | 'audience';
+export type Selections = Record<SelKey, string[]>;
 
 export interface Message {
   id: string;
@@ -40,6 +50,14 @@ export interface QState {
   userType: UserType;
   email: string;
   password: string;
+  handle: string;
+  suName: string;
+  suEmail: string;
+  suPass: string;
+  suConfirm: string;
+  sel: Selections;
+  profile: Profile;
+  pDraft: Partial<Profile>;
   buildStep: number;
   activeTab: Tab;
   homeTab: 'ideas' | 'scripts' | 'seo';
@@ -69,10 +87,23 @@ export interface QState {
 }
 
 const initialState: QState = {
-  screen: 'login',
+  screen: 'splash',
   userType: 'established',
   email: '',
   password: '',
+  handle: '',
+  suName: '',
+  suEmail: '',
+  suPass: '',
+  suConfirm: '',
+  sel: { tone: [], niche: [], audience: [] },
+  profile: {
+    name: 'Alex Rivera',
+    email: 'alex@channel.com',
+    handle: 'alexbuilds',
+    bio: 'Self-taught maker sharing the tools and workflows that actually work.',
+  },
+  pDraft: {},
   buildStep: 0,
   activeTab: 'home',
   homeTab: 'ideas',
@@ -128,12 +159,53 @@ export function useQrator() {
   }, []);
   useEffect(() => () => clearTimers(), [clearTimers]);
 
+  // ---- splash ----
+  const leaveSplash = () => setFn((s) => (s.screen === 'splash' ? { screen: 'login' } : {}));
+
   // ---- auth ----
   const onEmail = (v: string) => set({ email: v });
   const onPassword = (v: string) => set({ password: v });
   const doLogin = () => {
     clearTimers();
     set({ screen: 'connect' });
+  };
+
+  // ---- signup ----
+  const goSignup = () => set({ screen: 'signup' });
+  const backToLogin = () => set({ screen: 'login' });
+  const onSu = (field: 'suName' | 'suEmail' | 'suPass' | 'suConfirm', v: string) => set({ [field]: v } as Partial<QState>);
+  const submitSignup = () => {
+    const { suName, suEmail, suPass, suConfirm } = stateRef.current;
+    if (!suName.trim() || !suEmail.trim() || suPass.length < 1 || suPass !== suConfirm) return;
+    clearTimers();
+    set({ screen: 'connect' });
+  };
+
+  // ---- youtube handle ----
+  const goHandle = () => set({ screen: 'handle' });
+  const backToConnect = () => set({ screen: 'connect' });
+  const onHandle = (v: string) => set({ handle: v.replace(/[^a-zA-Z0-9_.-]/g, '') });
+  const submitHandle = () => {
+    if (!(stateRef.current.handle || '').trim()) return;
+    connect('established');
+  };
+
+  // ---- starter DNA ----
+  const goStarter = () => set({ screen: 'starter' });
+  const toggleSel = (key: SelKey, val: string) => {
+    setFn((s) => {
+      const cur = s.sel[key] || [];
+      let next: string[];
+      if (cur.includes(val)) next = cur.filter((x) => x !== val);
+      else if (cur.length < 3) next = [...cur, val];
+      else next = cur;
+      return { sel: { ...s.sel, [key]: next } };
+    });
+  };
+  const submitStarter = () => {
+    const { tone, niche, audience } = stateRef.current.sel;
+    if (!tone.length || !niche.length || !audience.length) return;
+    connect('new');
   };
 
   const connect = (type: UserType) => {
@@ -342,6 +414,16 @@ export function useQrator() {
 
   const toggleType = () => setFn((s) => ({ userType: s.userType === 'new' ? 'established' : 'new' }));
 
+  // ---- profile ----
+  const openProfileEdit = () => setFn((s) => ({ screen: 'profileEdit', pDraft: { ...s.profile } }));
+  const onP = (field: keyof Profile, v: string) =>
+    setFn((s) => ({ pDraft: { ...s.pDraft, [field]: field === 'handle' ? v.replace(/[^a-zA-Z0-9_.-]/g, '') : v } }));
+  const saveProfile = () => {
+    setFn((s) => ({ profile: { ...s.profile, ...s.pDraft }, screen: 'profile' as Screen }));
+    toast('Profile updated');
+  };
+  const cancelProfile = () => set({ screen: 'profile' });
+
   // ---- prompter (scroll is driven by the Prompter screen) ----
   const openPrompter = (id: string) => set({ screen: 'prompter', promptId: id, promptPlaying: true });
   const promptFromScript = (id: string) => {
@@ -362,7 +444,12 @@ export function useQrator() {
   return {
     state,
     actions: {
+      leaveSplash,
       onEmail, onPassword, doLogin, connect, enterApp,
+      goSignup, backToLogin, onSu, submitSignup,
+      goHandle, backToConnect, onHandle, submitHandle,
+      goStarter, toggleSel, submitStarter,
+      openProfileEdit, onP, saveProfile, cancelProfile,
       goTab, backHome, openFeature, onChatInput, sendChat, pickImport, removeImport, removePhoto,
       saveItem, openVoice, stopVoice, openCamera, closeCamera, capturePhoto,
       openPicker, closePicker, openAttach, closeAttach,

@@ -3,8 +3,8 @@ import React from 'react';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
+import BrandMark from '../components/BrandMark';
 import Icon from '../components/Icon';
-import QLogo from '../components/QLogo';
 import { ICON, featMeta, featOrder, kindMeta } from '../data';
 import { fonts, palette } from '../theme';
 import { ScreenProps } from './props';
@@ -37,10 +37,10 @@ export default function HomeScreen({ s, a }: ScreenProps) {
       {/* header */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
-          <QLogo size={46} />
+          <BrandMark size={42} badge={20} badgeRadius={7} border={2} badgeBottom={-3} badgeRight={-4} />
           <View>
             <Text style={{ fontFamily: fonts.uiSemi, fontSize: 13, color: palette.muted }}>Good evening</Text>
-            <Text style={{ fontFamily: fonts.displaySemi, fontSize: 21, color: palette.ink, letterSpacing: -0.2 }}>Alex</Text>
+            <Text style={{ fontFamily: fonts.displaySemi, fontSize: 21, color: palette.ink, letterSpacing: -0.2 }}>{(s.profile.name || 'Alex').split(' ')[0]}</Text>
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 13 }}>

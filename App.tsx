@@ -16,7 +16,7 @@ import {
 import { YesevaOne_400Regular } from '@expo-google-fonts/yeseva-one';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -26,12 +26,17 @@ import BuildingScreen from './src/screens/BuildingScreen';
 import CoachScreen from './src/screens/CoachScreen';
 import ConnectScreen from './src/screens/ConnectScreen';
 import EditorScreen from './src/screens/EditorScreen';
+import EditProfileScreen from './src/screens/EditProfileScreen';
 import FeatureChatScreen from './src/screens/FeatureChatScreen';
+import HandleScreen from './src/screens/HandleScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import LibraryScreen from './src/screens/LibraryScreen';
+import LoadingScreen from './src/screens/LoadingScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import PrompterScreen from './src/screens/PrompterScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import SignupScreen from './src/screens/SignupScreen';
+import StarterScreen from './src/screens/StarterScreen';
 import TeleprompterScreen from './src/screens/TeleprompterScreen';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import { useQrator } from './src/state/useQrator';
@@ -40,8 +45,12 @@ import { palette } from './src/theme';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const SCREENS: Record<string, React.ComponentType<any>> = {
+  splash: LoadingScreen,
   login: LoginScreen,
+  signup: SignupScreen,
   connect: ConnectScreen,
+  handle: HandleScreen,
+  starter: StarterScreen,
   building: BuildingScreen,
   welcome: WelcomeScreen,
   home: HomeScreen,
@@ -51,13 +60,14 @@ const SCREENS: Record<string, React.ComponentType<any>> = {
   editor: EditorScreen,
   coach: CoachScreen,
   profile: ProfileScreen,
+  profileEdit: EditProfileScreen,
   library: LibraryScreen,
 };
 
 const NAV_SCREENS = ['home', 'library', 'coach', 'profile'];
 
 export default function App() {
-  const [loaded] = useFonts({
+  const [loaded, error] = useFonts({
     Newsreader_400Regular,
     Newsreader_500Medium,
     Newsreader_500Medium_Italic,
@@ -73,11 +83,32 @@ export default function App() {
 
   const { state, actions } = useQrator();
 
-  const onReady = useCallback(() => {
-    if (loaded) SplashScreen.hideAsync().catch(() => {});
-  }, [loaded]);
+  // Proceed once fonts load OR fail — never block the UI on fonts.
+  const ready = loaded || !!error;
 
-  if (!loaded) return null;
+  const onReady = useCallback(() => {
+    if (ready) SplashScreen.hideAsync().catch(() => {});
+  }, [ready]);
+
+  // Splash auto-advances to login after ~2.6s.
+  useEffect(() => {
+    if (ready && state.screen === 'splash') {
+      const t = setTimeout(() => actions.leaveSplash(), 2600);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, state.screen]);
+
+  if (!ready) {
+    return (
+      <SafeAreaProvider>
+        <View style={{ flex: 1 }} onLayout={onReady}>
+          <LoadingScreen fontsReady={false} />
+          <StatusBar style="dark" />
+        </View>
+      </SafeAreaProvider>
+    );
+  }
 
   const Screen = SCREENS[state.screen] || HomeScreen;
   const showNav = NAV_SCREENS.includes(state.screen);

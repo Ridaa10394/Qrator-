@@ -2,7 +2,7 @@ import React from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import QLogo from '../components/QLogo';
+import BrandMark from '../components/BrandMark';
 import { fonts, palette } from '../theme';
 import { ScreenProps } from './props';
 
@@ -11,7 +11,7 @@ export default function LoginScreen({ s, a }: ScreenProps) {
   return (
     <View style={{ flex: 1, paddingTop: insets.top + 28, paddingHorizontal: 28, paddingBottom: 30 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-        <QLogo size={30} />
+        <BrandMark size={32} badge={16} badgeRadius={5} border={1.5} />
         <Text style={{ fontFamily: fonts.displaySemi, fontSize: 24, color: palette.ink, letterSpacing: -0.3 }}>Qrator</Text>
       </View>
 
@@ -61,7 +61,7 @@ export default function LoginScreen({ s, a }: ScreenProps) {
 
       <Text style={{ textAlign: 'center', fontFamily: fonts.ui, fontSize: 13, color: palette.faint, marginTop: 'auto' }}>
         New to Qrator?{' '}
-        <Text onPress={a.doLogin} style={{ color: palette.caputMortuum, fontFamily: fonts.uiBold }}>Create account</Text>
+        <Text onPress={a.goSignup} style={{ color: palette.caputMortuum, fontFamily: fonts.uiBold }}>Create account</Text>
       </Text>
     </View>
   );

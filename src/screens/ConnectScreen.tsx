@@ -48,7 +48,7 @@ export default function ConnectScreen({ a }: ScreenProps) {
       <View style={{ gap: 11 }}>
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => a.connect('established')}
+          onPress={a.goHandle}
           style={{ borderRadius: 16, backgroundColor: palette.caputMortuum, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }}
         >
           <Svg width={22} height={22} viewBox="0 0 24 24">
@@ -59,7 +59,7 @@ export default function ConnectScreen({ a }: ScreenProps) {
         </TouchableOpacity>
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => a.connect('new')}
+          onPress={a.goStarter}
           style={{ borderWidth: 1, borderColor: palette.lineInput, borderRadius: 16, backgroundColor: palette.surface, paddingVertical: 16, alignItems: 'center' }}
         >
           <Text style={{ color: palette.ink, fontFamily: fonts.uiBold, fontSize: 15 }}>I'm just starting — skip for now</Text>
