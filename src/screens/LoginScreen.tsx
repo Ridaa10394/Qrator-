@@ -30,10 +30,14 @@ export default function LoginScreen({ s, a }: ScreenProps) {
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={a.doLogin}
-          style={{ marginTop: 4, borderRadius: 16, backgroundColor: palette.ink, paddingVertical: 16, alignItems: 'center' }}
+          disabled={s.authLoading}
+          style={{ marginTop: 4, borderRadius: 16, backgroundColor: palette.ink, paddingVertical: 16, alignItems: 'center', opacity: s.authLoading ? 0.7 : 1 }}
         >
-          <Text style={{ color: palette.canvas, fontFamily: fonts.uiBold, fontSize: 16 }}>Sign in</Text>
+          <Text style={{ color: palette.canvas, fontFamily: fonts.uiBold, fontSize: 16 }}>{s.authLoading ? 'Signing in…' : 'Sign in'}</Text>
         </TouchableOpacity>
+        {s.authError ? (
+          <Text style={{ color: palette.caputMortuum, fontFamily: fonts.uiSemi, fontSize: 13, marginLeft: 3 }}>{s.authError}</Text>
+        ) : null}
       </View>
 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 22 }}>
@@ -44,7 +48,7 @@ export default function LoginScreen({ s, a }: ScreenProps) {
 
       <TouchableOpacity
         activeOpacity={0.85}
-        onPress={a.doLogin}
+        onPress={a.googleComingSoon}
         style={{
           borderWidth: 1, borderColor: palette.lineInput, borderRadius: 16, backgroundColor: palette.surface,
           paddingVertical: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11,
