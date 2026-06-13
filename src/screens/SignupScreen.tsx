@@ -33,10 +33,14 @@ export default function SignupScreen({ s, a }: ScreenProps) {
           <TouchableOpacity
             activeOpacity={valid ? 0.85 : 1}
             onPress={a.submitSignup}
-            style={{ marginTop: 6, borderRadius: 16, paddingVertical: 16, alignItems: 'center', backgroundColor: valid ? palette.ink : '#B9C0CA' }}
+            disabled={s.authLoading}
+            style={{ marginTop: 6, borderRadius: 16, paddingVertical: 16, alignItems: 'center', backgroundColor: valid ? palette.ink : '#B9C0CA', opacity: s.authLoading ? 0.7 : 1 }}
           >
-            <Text style={{ color: palette.canvas, fontFamily: fonts.uiBold, fontSize: 16 }}>Create account</Text>
+            <Text style={{ color: palette.canvas, fontFamily: fonts.uiBold, fontSize: 16 }}>{s.authLoading ? 'Creating…' : 'Create account'}</Text>
           </TouchableOpacity>
+          {s.authError ? (
+            <Text style={{ color: palette.caputMortuum, fontFamily: fonts.uiSemi, fontSize: 12.5, marginTop: 2, marginLeft: 2 }}>{s.authError}</Text>
+          ) : null}
         </View>
 
         <Text style={{ textAlign: 'center', fontFamily: fonts.ui, fontSize: 13, color: palette.faint, marginTop: 20 }}>
