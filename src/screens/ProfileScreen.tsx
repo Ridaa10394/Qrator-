@@ -61,6 +61,13 @@ export default function ProfileScreen({ s, a }: ScreenProps) {
           </View>
         ))}
       </View>
+
+      <TouchableOpacity
+        onPress={a.logout}
+        style={{ marginTop: 22, borderWidth: 1, borderColor: palette.lineInput, backgroundColor: palette.surface, paddingVertical: 15, borderRadius: 16, alignItems: 'center' }}
+      >
+        <Text style={{ fontFamily: fonts.uiBold, fontSize: 14.5, color: palette.caputMortuum, letterSpacing: 0.2 }}>Sign out</Text>
+      </TouchableOpacity>
     </ScrollView>
   );
 }

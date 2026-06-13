@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import {
   DnaValues,
   Feature,
@@ -10,6 +11,7 @@ import {
   greeting,
   makeItem,
 } from '../data';
+import { supabase } from '../lib/supabase';
 
 export type Screen =
   | 'splash' | 'login' | 'signup' | 'connect' | 'handle' | 'starter' | 'building'
@@ -52,6 +54,9 @@ export interface QState {
   userType: UserType;
   email: string;
   password: string;
+  authLoading: boolean;
+  authError: string | null;
+  userId: string | null;
   handle: string;
   suName: string;
   suEmail: string;
@@ -95,6 +100,9 @@ const initialState: QState = {
   userType: 'established',
   email: '',
   password: '',
+  authLoading: false,
+  authError: null,
+  userId: null,
   handle: '',
   suName: '',
   suEmail: '',
@@ -142,6 +150,7 @@ export function useQrator() {
   const [state, setState] = useState<QState>(initialState);
   const stateRef = useRef(state);
   stateRef.current = state;
+  const sessionRef = useRef<Session | null>(null);
 
   const set = useCallback((patch: Partial<QState>) => setState((s) => ({ ...s, ...patch })), []);
   const setFn = useCallback((fn: (s: QState) => Partial<QState>) => setState((s) => ({ ...s, ...fn(s) })), []);
@@ -165,26 +174,89 @@ export function useQrator() {
   }, []);
   useEffect(() => () => clearTimers(), [clearTimers]);
 
+  // ---- auth session bootstrap ----
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      sessionRef.current = data.session;
+      if (data.session) set({ userId: data.session.user.id });
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      sessionRef.current = session;
+      if (event === 'SIGNED_OUT') set({ screen: 'login' });
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [set]);
+
   // ---- splash ----
-  const leaveSplash = () => setFn((s) => (s.screen === 'splash' ? { screen: 'login' } : {}));
+  const leaveSplash = () =>
+    setFn((s) => (s.screen === 'splash' ? { screen: sessionRef.current ? 'connect' : 'login' } : {}));
 
   // ---- auth ----
-  const onEmail = (v: string) => set({ email: v });
-  const onPassword = (v: string) => set({ password: v });
-  const doLogin = () => {
+  const onEmail = (v: string) => set({ email: v, authError: null });
+  const onPassword = (v: string) => set({ password: v, authError: null });
+  const doLogin = async () => {
+    const { email, password } = stateRef.current;
+    if (!email.trim() || !password) {
+      set({ authError: 'Enter your email and password.' });
+      return;
+    }
+    set({ authLoading: true, authError: null });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) {
+      set({ authLoading: false, authError: error.message });
+      return;
+    }
+    sessionRef.current = data.session;
     clearTimers();
-    set({ screen: 'connect' });
+    setFn((s) => ({
+      authLoading: false,
+      authError: null,
+      userId: data.user?.id ?? null,
+      screen: 'connect',
+      profile: { ...s.profile, email: data.user?.email ?? s.profile.email },
+    }));
+  };
+  const googleComingSoon = () => toast('Google sign-in is coming soon');
+  const logout = async () => {
+    await supabase.auth.signOut();
+    sessionRef.current = null;
+    clearTimers();
+    set({ ...initialState, screen: 'login' });
   };
 
   // ---- signup ----
-  const goSignup = () => set({ screen: 'signup' });
-  const backToLogin = () => set({ screen: 'login' });
-  const onSu = (field: 'suName' | 'suEmail' | 'suPass' | 'suConfirm', v: string) => set({ [field]: v } as Partial<QState>);
-  const submitSignup = () => {
+  const goSignup = () => set({ screen: 'signup', authError: null });
+  const backToLogin = () => set({ screen: 'login', authError: null });
+  const onSu = (field: 'suName' | 'suEmail' | 'suPass' | 'suConfirm', v: string) =>
+    set({ [field]: v, authError: null } as Partial<QState>);
+  const submitSignup = async () => {
     const { suName, suEmail, suPass, suConfirm } = stateRef.current;
     if (!suName.trim() || !suEmail.trim() || suPass.length < 1 || suPass !== suConfirm) return;
+    set({ authLoading: true, authError: null });
+    const { data, error } = await supabase.auth.signUp({
+      email: suEmail.trim(),
+      password: suPass,
+      options: { data: { name: suName.trim() } },
+    });
+    if (error) {
+      set({ authLoading: false, authError: error.message });
+      return;
+    }
+    // Email confirmation is OFF, so a session is returned immediately.
+    sessionRef.current = data.session;
     clearTimers();
-    set({ screen: 'connect' });
+    setFn((s) => ({
+      authLoading: false,
+      authError: null,
+      userId: data.user?.id ?? null,
+      screen: 'connect',
+      profile: { ...s.profile, name: suName.trim(), email: suEmail.trim() },
+    }));
   };
 
   // ---- youtube handle ----
@@ -453,7 +525,7 @@ export function useQrator() {
     state,
     actions: {
       leaveSplash,
-      onEmail, onPassword, doLogin, connect, enterApp,
+      onEmail, onPassword, doLogin, logout, googleComingSoon, connect, enterApp,
       goSignup, backToLogin, onSu, submitSignup,
       goHandle, backToConnect, onHandle, submitHandle,
       goStarter, toggleSel, submitStarter,
