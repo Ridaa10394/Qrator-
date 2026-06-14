@@ -24,7 +24,6 @@ import BottomNav from './src/components/BottomNav';
 import { AttachSheet, CameraOverlay, PickerSheet, Toast } from './src/components/Overlays';
 import WhisperVoice from './src/components/WhisperVoice';
 import BuildingScreen from './src/screens/BuildingScreen';
-import CoachScreen from './src/screens/CoachScreen';
 import ConnectScreen from './src/screens/ConnectScreen';
 import EditorScreen from './src/screens/EditorScreen';
 import EditProfileScreen from './src/screens/EditProfileScreen';
@@ -39,6 +38,7 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import SignupScreen from './src/screens/SignupScreen';
 import StarterScreen from './src/screens/StarterScreen';
 import TeleprompterScreen from './src/screens/TeleprompterScreen';
+import TrendsScreen from './src/screens/TrendsScreen';
 import WelcomeScreen from './src/screens/WelcomeScreen';
 import { useQrator } from './src/state/useQrator';
 import { palette } from './src/theme';
@@ -59,13 +59,13 @@ const SCREENS: Record<string, React.ComponentType<any>> = {
   teleprompter: TeleprompterScreen,
   prompter: PrompterScreen,
   editor: EditorScreen,
-  coach: CoachScreen,
+  trends: TrendsScreen,
   profile: ProfileScreen,
   profileEdit: EditProfileScreen,
   library: LibraryScreen,
 };
 
-const NAV_SCREENS = ['home', 'library', 'coach', 'profile'];
+const NAV_SCREENS = ['home', 'library', 'trends', 'profile'];
 
 export default function App() {
   const [loaded, error] = useFonts({

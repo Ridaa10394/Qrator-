@@ -97,18 +97,18 @@ export default function HomeScreen({ s, a }: ScreenProps) {
         })}
       </View>
 
-      {/* coach nudge */}
+      {/* trends nudge */}
       <TouchableOpacity
         activeOpacity={0.85}
-        onPress={() => a.goTab('coach')}
+        onPress={() => a.goTab('trends')}
         style={{ marginTop: 14, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, borderRadius: 20, padding: 15, flexDirection: 'row', gap: 13, alignItems: 'center' }}
       >
         <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: '#E7DFCF', alignItems: 'center', justifyContent: 'center' }}>
-          <Icon d="M4 19V5M4 19h16M8 16l3.5-4 3 2.5L20 8" size={20} color={palette.coffee} strokeWidth={2.2} />
+          <Icon d="M4 18l5-5 3 3 7-8M15 8h5v5" size={20} color={palette.coffee} strokeWidth={2.2} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontFamily: fonts.uiBold, fontSize: 14.5, color: palette.ink, lineHeight: 19 }}>Tutorials beat reviews by 30%</Text>
-          <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: palette.muted, marginTop: 2 }}>From your Growth Coach · post 6–8 PM</Text>
+          <Text style={{ fontFamily: fonts.uiBold, fontSize: 14.5, color: palette.ink, lineHeight: 19 }}>See what's trending in your niche</Text>
+          <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: palette.muted, marginTop: 2 }}>Live ideas from real YouTube & Google search</Text>
         </View>
         <Icon d="M9 6l6 6-6 6" size={18} color="#C3B89F" strokeWidth={2.2} />
       </TouchableOpacity>

@@ -10,6 +10,7 @@ import {
   Item,
   Kind,
   ScriptSegment,
+  TrendCard,
   buildSteps,
   dnaToDraft,
   draftToDna,
@@ -27,8 +28,8 @@ const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 export type Screen =
   | 'splash' | 'login' | 'signup' | 'connect' | 'handle' | 'starter' | 'building'
   | 'welcome' | 'home' | 'feature' | 'teleprompter' | 'prompter' | 'editor'
-  | 'coach' | 'profile' | 'profileEdit' | 'library';
-export type Tab = 'home' | 'library' | 'coach' | 'profile';
+  | 'trends' | 'profile' | 'profileEdit' | 'library';
+export type Tab = 'home' | 'library' | 'trends' | 'profile';
 export type UserType = 'new' | 'established';
 
 export interface Profile {
@@ -91,6 +92,10 @@ export interface QState {
   editTarget: 'profile' | 'dna';
   buildStep: number;
   activeTab: Tab;
+  trends: TrendCard[] | null;
+  trendsLoading: boolean;
+  trendsError: string | null;
+  expandedTrend: number | null;
   homeTab: 'ideas' | 'scripts' | 'seo';
   feature: Feature;
   chats: Record<string, Message[]>;
@@ -151,6 +156,10 @@ const initialState: QState = {
   editTarget: 'profile',
   buildStep: 0,
   activeTab: 'home',
+  trends: null,
+  trendsLoading: false,
+  trendsError: null,
+  expandedTrend: null,
   homeTab: 'ideas',
   feature: 'idea',
   chats: {},
@@ -726,6 +735,37 @@ export function useQrator() {
 
   const setHomeTab = (t: 'ideas' | 'scripts' | 'seo') => set({ homeTab: t });
 
+  // ---- trends (live "what to make next" scout) ----
+  // Loads once per session; manual Refresh forces a re-fetch. Conserves YT quota (no auto-refetch).
+  const loadTrends = async (force = false) => {
+    const s = stateRef.current;
+    if (s.trendsLoading) return;
+    if (s.trends && !force) return;
+    set({ trendsLoading: true, trendsError: null, ...(force ? { trends: null, expandedTrend: null } : {}) });
+    try {
+      const { data, error } = await supabase.functions.invoke('trends', { body: { personaId: stateRef.current.personaId } });
+      if (error) {
+        // FunctionsHttpError carries the real body on .context (a Response).
+        let msg = error.message;
+        try { const j = await (error as any)?.context?.json?.(); if (j?.error) msg = j.error; } catch { /* ignore */ }
+        throw new Error(msg);
+      }
+      if (!data || data.error) throw new Error(data?.error || 'Could not load trends');
+      set({ trends: Array.isArray(data.trends) ? (data.trends as TrendCard[]) : [], trendsLoading: false });
+    } catch (err) {
+      const raw = String((err as Error)?.message || err || '');
+      const friendly = !raw || /non-2xx|failed to fetch/i.test(raw) ? 'Couldn’t load trends right now — try again.' : raw;
+      set({ trendsLoading: false, trendsError: friendly });
+    }
+  };
+  const refreshTrends = () => loadTrends(true);
+  const toggleTrend = (i: number) => setFn((s) => ({ expandedTrend: s.expandedTrend === i ? null : i }));
+  // Send a trend straight into Brainstorm with the topic prefilled (user reviews + taps send).
+  const makeFromTrend = (seed: string) => {
+    openFeature('idea');
+    set({ chatInput: seed });
+  };
+
   return {
     state,
     actions: {
@@ -742,6 +782,7 @@ export function useQrator() {
       setSegment, addSegment, removeSegment, setIdeaCard, addIdeaCard, removeIdeaCard,
       promptFromScript, setPlaying, togglePlay, speedUp, speedDown, fontUp, fontDown, toggleMirror, exitPrompter,
       setHomeTab,
+      loadTrends, refreshTrends, toggleTrend, makeFromTrend,
     },
   };
 }

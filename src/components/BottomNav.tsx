@@ -32,8 +32,8 @@ export default function BottomNav({ s, a }: ScreenProps) {
           <Rect x={13} y={13} width={7} height={7} rx={2} stroke={C(tab === 'library')} strokeWidth={2} />
         </NavItem>
         <View style={{ width: 56 }} />
-        <NavItem label="Coach" color={C(tab === 'coach')} onPress={() => a.goTab('coach')}>
-          <Path d="M5 19V5M5 19h15M9 16l3.5-4 3 2.5L20 8" stroke={C(tab === 'coach')} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        <NavItem label="Trends" color={C(tab === 'trends')} onPress={() => a.goTab('trends')}>
+          <Path d="M4 18l5-5 3 3 7-8M15 8h5v5" stroke={C(tab === 'trends')} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
         </NavItem>
         <TouchableOpacity onPress={() => a.goTab('profile')} style={{ alignItems: 'center', gap: 5, width: 52 }}>
           <View style={{ width: 23, height: 23, borderRadius: 12, overflow: 'hidden', borderWidth: 2, borderColor: tab === 'profile' ? palette.caputMortuum : 'transparent' }}>

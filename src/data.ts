@@ -158,12 +158,18 @@ export function draftToDna(draft: DnaDraft, base: CreatorDNA | null): CreatorDNA
   };
 }
 
-export const coachFeed = [
-  { icon: 'M4 19V5M4 19h16M8 16l3.5-4 3 2.5L20 8', iconColor: '#6F4D38', iconBg: '#EFE6DA', title: 'Tutorials beat reviews by 30%', body: "Lean into how-to formats this month — they're your strongest.", time: '2h' },
-  { icon: 'M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18Z', iconColor: '#25344F', iconBg: '#E7ECF1', title: 'Post between 6–8 PM', body: 'Your last 9 uploads in this window got 2.1× first-hour views.', time: 'Today' },
-  { icon: 'M6 7l1 13h10l1-13M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2', iconColor: '#632024', iconBg: '#F0E2E2', title: 'Tighten your cold open', body: 'Hooks under 8 seconds keep 22% more viewers watching.', time: 'Yesterday' },
-  { icon: 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5L12 3Z', iconColor: '#9A6A4B', iconBg: '#EFE6DA', title: '1 upload from a 3-week streak', body: 'Consistency compounds — keep the momentum going.', time: '2d' },
-];
+// ---- live Trends (output of the `trends` Edge Function) ----
+// A grounded "what to make next" opportunity: synthesized from real search demand +
+// recently-trending videos in the creator's niche, tuned to their DNA.
+export interface TrendCard {
+  title: string;
+  hook: string;
+  why_now: string;
+  format: string;
+  search_terms: string[]; // real autocomplete queries that prove demand
+  evidence: string[]; // real trending videos that prove momentum
+  prompt_seed: string; // ready-to-send topic for Brainstorm
+}
 
 export function buildSteps(userType: 'new' | 'established') {
   return userType === 'new'
