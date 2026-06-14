@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import BrandMark from '../components/BrandMark';
+import Icon from '../components/Icon';
+import { EYE, EYE_OFF } from '../components/icons';
 import { fonts, palette } from '../theme';
 import { ScreenProps } from './props';
 
@@ -81,22 +83,39 @@ function Field({
   secure?: boolean;
   keyboardType?: 'email-address' | 'default';
 }) {
+  const [hidden, setHidden] = useState(true);
   return (
     <View>
       <Text style={{ fontFamily: fonts.uiBold, fontSize: 12, color: '#8A8475', letterSpacing: 0.4, marginLeft: 3 }}>{label}</Text>
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        placeholder={placeholder}
-        placeholderTextColor="#B6AC97"
-        secureTextEntry={secure}
-        keyboardType={keyboardType === 'email-address' ? 'email-address' : 'default'}
-        autoCapitalize="none"
-        style={{
-          marginTop: 6, borderWidth: 1, borderColor: palette.lineInput, backgroundColor: palette.surface,
-          borderRadius: 15, paddingHorizontal: 16, paddingVertical: 15, fontSize: 15, fontFamily: fonts.ui, color: palette.ink,
-        }}
-      />
+      {secure ? (
+        <View style={{ marginTop: 6, flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: palette.lineInput, backgroundColor: palette.surface, borderRadius: 15, paddingRight: 6 }}>
+          <TextInput
+            value={value}
+            onChangeText={onChange}
+            placeholder={placeholder}
+            placeholderTextColor="#B6AC97"
+            secureTextEntry={hidden}
+            autoCapitalize="none"
+            style={{ flex: 1, paddingLeft: 16, paddingVertical: 15, fontSize: 15, fontFamily: fonts.ui, color: palette.ink }}
+          />
+          <TouchableOpacity onPress={() => setHidden((h) => !h)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} style={{ padding: 10 }}>
+            <Icon d={hidden ? EYE : EYE_OFF} size={20} color={palette.muted} strokeWidth={1.8} />
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <TextInput
+          value={value}
+          onChangeText={onChange}
+          placeholder={placeholder}
+          placeholderTextColor="#B6AC97"
+          keyboardType={keyboardType === 'email-address' ? 'email-address' : 'default'}
+          autoCapitalize="none"
+          style={{
+            marginTop: 6, borderWidth: 1, borderColor: palette.lineInput, backgroundColor: palette.surface,
+            borderRadius: 15, paddingHorizontal: 16, paddingVertical: 15, fontSize: 15, fontFamily: fonts.ui, color: palette.ink,
+          }}
+        />
+      )}
     </View>
   );
 }

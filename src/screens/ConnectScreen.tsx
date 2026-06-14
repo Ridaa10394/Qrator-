@@ -64,9 +64,6 @@ export default function ConnectScreen({ a }: ScreenProps) {
         >
           <Text style={{ color: palette.ink, fontFamily: fonts.uiBold, fontSize: 15 }}>I'm just starting — skip for now</Text>
         </TouchableOpacity>
-        <Text style={{ textAlign: 'center', fontFamily: fonts.uiSemi, fontSize: 11.5, color: palette.faint, marginTop: 6, letterSpacing: 0.2 }}>
-          READ-ONLY · PRIVATE · REVOKE ANYTIME
-        </Text>
       </View>
     </View>
   );
