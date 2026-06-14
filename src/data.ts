@@ -79,37 +79,6 @@ export const connectPerks = [
   'Nothing is posted without you',
 ];
 
-export interface DnaValues {
-  tone: string;
-  phrases: string;
-  formats: string;
-  audience: string;
-  rhythm: string;
-}
-
-// Field metadata for the Creator DNA cards (label + accent dot), in display order.
-export const DNA_FIELDS: { key: keyof DnaValues; label: string; dot: string }[] = [
-  { key: 'tone', label: 'Tone', dot: '#25344F' },
-  { key: 'phrases', label: 'Signature phrases', dot: '#632024' },
-  { key: 'formats', label: 'Best formats', dot: '#6F4D38' },
-  { key: 'audience', label: 'Audience', dot: '#617891' },
-  { key: 'rhythm', label: 'Upload rhythm', dot: '#9A6A4B' },
-];
-
-export const SEED_DNA: DnaValues = {
-  tone: 'Warm, fast-paced, a little nerdy',
-  phrases: '“Quick heads up” · “Let’s get into it” · “See you then”',
-  formats: 'Tutorials · Tool round-ups · Honest reviews',
-  audience: '22–34 · self-learners & makers',
-  rhythm: 'Weekly · Tuesday & Friday evenings',
-};
-
-export const welcomeFacts = [
-  { label: 'Voice', value: 'Warm & fast-paced' },
-  { label: 'Best formats', value: 'Tutorials, round-ups' },
-  { label: 'Cadence', value: 'Twice weekly' },
-];
-
 // ---- Creator DNA (output of the analyze-dna Edge Function) ----
 export interface CreatorDNA {
   niche: string | null;
@@ -132,11 +101,12 @@ export interface ChannelInfo {
   analyzedVideos: number;
 }
 
-// Map the rich DNA into the {label,value,dot} cards the Profile screen already renders.
-// Falls back to the static `traits` when there's no DNA yet.
-export function dnaToTraits(dna: CreatorDNA | null, cadence?: string | null): typeof traits {
-  if (!dna) return traits;
-  const out: typeof traits = [];
+export interface DnaTrait { label: string; value: string; dot: string }
+
+// Map the analyzed DNA into the {label,value,dot} cards the Profile screen renders.
+export function dnaToTraits(dna: CreatorDNA | null, cadence?: string | null): DnaTrait[] {
+  if (!dna) return [];
+  const out: DnaTrait[] = [];
   if (dna.tone?.value) out.push({ label: 'Tone', value: dna.tone.value, dot: '#25344F' });
   if (dna.catchphrases?.length)
     out.push({ label: 'Signature phrases', value: dna.catchphrases.map((c) => `“${c.phrase}”`).join(' · '), dot: '#632024' });
@@ -144,18 +114,48 @@ export function dnaToTraits(dna: CreatorDNA | null, cadence?: string | null): ty
     out.push({ label: 'Best formats', value: dna.video_formats.map((f) => f.format).join(' · '), dot: '#6F4D38' });
   if (dna.target_audience) out.push({ label: 'Audience', value: dna.target_audience, dot: '#617891' });
   if (cadence) out.push({ label: 'Upload rhythm', value: cadence, dot: '#9A6A4B' });
-  return out.length ? out : traits;
+  return out;
 }
 
 // Map the DNA into the 3 {label,value} facts the Welcome screen renders.
-export function dnaToWelcomeFacts(dna: CreatorDNA | null): typeof welcomeFacts {
-  if (!dna) return welcomeFacts;
-  const out: typeof welcomeFacts = [];
+export function dnaToWelcomeFacts(dna: CreatorDNA | null): { label: string; value: string }[] {
+  if (!dna) return [];
+  const out: { label: string; value: string }[] = [];
   if (dna.tone?.value) out.push({ label: 'Voice', value: dna.tone.value });
   if (dna.video_formats?.length)
     out.push({ label: 'Best formats', value: dna.video_formats.slice(0, 2).map((f) => f.format).join(', ') });
   if (dna.niche) out.push({ label: 'Niche', value: dna.niche });
-  return out.length ? out : welcomeFacts;
+  return out;
+}
+
+// ---- editable DNA (the 5 human-readable fields shown on Profile) ----
+export interface DnaDraft { tone: string; phrases: string; formats: string; audience: string; rhythm: string }
+
+export function dnaToDraft(dna: CreatorDNA | null, cadence?: string | null): DnaDraft {
+  return {
+    tone: dna?.tone?.value || '',
+    phrases: (dna?.catchphrases || []).map((c) => c.phrase).join(' · '),
+    formats: (dna?.video_formats || []).map((f) => f.format).join(' · '),
+    audience: dna?.target_audience || '',
+    rhythm: cadence || '',
+  };
+}
+
+const splitList = (s: string) => s.split(/[·\n,]/).map((x) => x.trim()).filter(Boolean);
+
+// Merge the edited fields back into a CreatorDNA, preserving evidence/other fields from the base.
+export function draftToDna(draft: DnaDraft, base: CreatorDNA | null): CreatorDNA {
+  return {
+    niche: base?.niche ?? null,
+    target_audience: draft.audience.trim() || null,
+    tone: draft.tone.trim() ? { value: draft.tone.trim(), evidence: base?.tone?.evidence || [] } : base?.tone ?? null,
+    catchphrases: splitList(draft.phrases).map((phrase) => ({ phrase, evidence: [] })),
+    intro_style: base?.intro_style ?? null,
+    outro_style: base?.outro_style ?? null,
+    signature_vocabulary: base?.signature_vocabulary ?? null,
+    video_formats: splitList(draft.formats).map((format) => ({ format, evidence: [] })),
+    title_patterns: base?.title_patterns ?? null,
+  };
 }
 
 export const coachFeed = [
@@ -196,53 +196,6 @@ export function greeting(f: Feature) {
     script: "What's the video? Give me a topic or angle — or import an idea with + — and I'll write a full script in your tone.",
     seo: "Drop your video topic, or import a script with +, and I'll generate a title, description and hashtags for your audience.",
   } as Record<string, string>)[f];
-}
-
-const titleCase = (s: string) => (s || '').replace(/\b\w/g, (c) => c.toUpperCase());
-
-// Offline fallback (used when the generate Edge Function is unreachable / rate-limited).
-// Produces the same shapes the real generator returns, so cards/editor/prompter render identically.
-export function makeItem(f: Feature, prompt: string, id: string, src: Item | null): Item {
-  const p = (prompt || 'your topic').trim();
-  const fromKind = src ? src.kind : null;
-  if (f === 'idea') {
-    const title = src ? 'Spin-offs from "' + p + '"' : 'Ideas: ' + titleCase(p);
-    const base =
-      fromKind === 'script'
-        ? [`A follow-up to "${p}"`, `The mistakes I made in "${p}"`, `"${p}" — 6 months later`, `Reacting to your comments on "${p}"`]
-        : [`The honest truth about ${p} (no hype)`, `I tested ${p} for 7 days — here's what happened`, `${p}: 5 things nobody tells you`, `Turn ${p} into a weekend project`];
-    return {
-      id, kind: 'idea', title, meta: 'Just now',
-      ideaCards: base.map((t) => ({ title: t, angle: `A fresh take on ${p}.`, why_now: 'Evergreen for your audience.' })),
-    };
-  }
-  if (f === 'script') {
-    return {
-      id,
-      kind: 'script',
-      title: titleCase(p),
-      meta: 'Just now',
-      segments: [
-        { label: 'Hook', say: `What if ${p} is way simpler than everyone makes it look? I spent a week finding out.`, direction: 'Straight to camera, high energy.' },
-        { label: 'Intro', say: "Quick heads up: no sponsors, just what actually worked. Let's get into it.", direction: 'Warm smile.' },
-        { label: 'Point 1', say: `Here's why ${p} matters more in 2026 than it used to.`, direction: 'B-roll of the topic.' },
-        { label: 'Point 2', say: 'The one mistake beginners always make — and the quick fix.' },
-        { label: 'Point 3', say: 'My exact step-by-step setup, start to finish.', direction: 'Screen recording.' },
-        { label: 'Call to action', say: "If this helped, subscribe — next week I'm going deeper. See you then." },
-      ],
-    };
-  }
-  // seo
-  return {
-    id,
-    kind: 'seo',
-    title: titleCase(p),
-    meta: 'Just now',
-    seoTitle: `${titleCase(p)} — The Honest Guide (2026)`,
-    desc: `Everything I learned about ${p}, in one video. Full breakdown, timestamps and resources below. No fluff, no sponsors.`,
-    tags: ['#' + p.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 16), '#youtube', '#creator', '#howto', '#2026'],
-    thumbnail: { visual: `Close-up reaction shot next to ${p}`, text_overlay: titleCase(p) },
-  };
 }
 
 // ---- script timing (timestamps computed deterministically from word count) ----
@@ -336,31 +289,6 @@ export const importAllowed: Record<Feature, Kind[]> = {
   script: ['idea'],
   seo: ['idea', 'script'],
   teleprompter: [],
-};
-
-export const SEED_ITEMS: Record<string, Item> = {
-  i1: {
-    id: 'i1', kind: 'idea', title: 'Morning routine video ideas', meta: 'Edited 5d ago',
-    ideas: [
-      'I tried the viral 5-to-9 routine for a week',
-      "The lazy person's morning routine that actually works",
-      'Morning routines of people who hate mornings',
-      'What 30 days of 5am wake-ups did to me',
-    ],
-  },
-  s1: {
-    id: 's1', kind: 'script', title: '7 Notion templates that run my life', meta: 'Edited 2d ago',
-    hook: "I haven't opened a to-do app in 8 months — these 7 Notion templates replaced all of them.",
-    intro: "Quick heads up: none of these are paid. Let's get into it.",
-    points: ['The dashboard that opens my whole day', 'A content calendar that fills itself', 'The 2-minute weekly review', 'Finance tracker my accountant loves'],
-    cta: "Templates are free in the description — grab them and tell me which one you'd use. See you then.",
-  },
-  q1: {
-    id: 'q1', kind: 'seo', title: 'Cheap gear that looks expensive', meta: 'Edited 1w ago',
-    seoTitle: 'Cheap Camera Gear That Looks Expensive (2026)',
-    desc: "I shot an entire video on budget gear to prove price isn't everything. Full list + sample footage below. No sponsors.",
-    tags: ['#filmmaking', '#budgetgear', '#contentcreator', '#cameragear', '#youtubesetup'],
-  },
 };
 
 export const paletteRef = palette;

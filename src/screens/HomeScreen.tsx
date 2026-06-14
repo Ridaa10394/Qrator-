@@ -40,7 +40,7 @@ export default function HomeScreen({ s, a }: ScreenProps) {
           <BrandMark size={42} badge={20} badgeRadius={7} border={2} badgeBottom={-3} badgeRight={-4} />
           <View>
             <Text style={{ fontFamily: fonts.uiSemi, fontSize: 13, color: palette.muted }}>Good evening</Text>
-            <Text style={{ fontFamily: fonts.displaySemi, fontSize: 21, color: palette.ink, letterSpacing: -0.2 }}>{(s.profile.name || 'Alex').split(' ')[0]}</Text>
+            <Text style={{ fontFamily: fonts.displaySemi, fontSize: 21, color: palette.ink, letterSpacing: -0.2 }}>{(s.profile.name || 'there').split(' ')[0]}</Text>
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 13 }}>

@@ -5,6 +5,7 @@
 import { Buffer } from 'buffer';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, PermissionsAndroid, Platform, Text, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // @ts-ignore — package ships its types under a different module name ("react-native-live-audio-stream")
 import LiveAudioStream from '@fugood/react-native-audio-pcm-stream';
 import { initExecutorch, useSpeechToText, WHISPER_TINY_EN } from 'react-native-executorch';
@@ -31,6 +32,7 @@ type Phase = 'idle' | 'recording' | 'transcribing';
 
 export default function WhisperVoice({ s, a }: ScreenProps) {
   const stt = useSpeechToText({ model: WHISPER_TINY_EN });
+  const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<Phase>('idle');
   const chunks = useRef<Float32Array[]>([]);
   const total = useRef(0);
@@ -111,6 +113,9 @@ export default function WhisperVoice({ s, a }: ScreenProps) {
 
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(26,36,54,0.72)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, zIndex: 80 }}>
+      <TouchableOpacity onPress={() => a.cancelVoice()} style={{ position: 'absolute', top: insets.top + 14, right: 20, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(242,235,223,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+        <Icon d="M6 6l12 12M18 6L6 18" size={20} color={palette.canvas} strokeWidth={2.4} />
+      </TouchableOpacity>
       <View style={{ width: 180, height: 180, alignItems: 'center', justifyContent: 'center' }}>
         <Orb size={140} />
       </View>
@@ -120,13 +125,10 @@ export default function WhisperVoice({ s, a }: ScreenProps) {
         <ActivityIndicator color={palette.tan} style={{ marginTop: 28, height: 64 }} />
       ) : (
         <TouchableOpacity onPress={onSend} style={{ marginTop: 28, width: 64, height: 64, borderRadius: 32, backgroundColor: palette.caputMortuum, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon d="M5 12h14M13 6l6 6-6 6" size={22} color={palette.canvas} strokeWidth={2.4} />
+          <Icon d="M5 12.5l4.5 4.5L19 7.5" size={24} color={palette.canvas} strokeWidth={2.6} />
         </TouchableOpacity>
       )}
-
-      <TouchableOpacity onPress={() => a.cancelVoice()} style={{ marginTop: 18, paddingVertical: 8, paddingHorizontal: 16 }}>
-        <Text style={{ fontFamily: fonts.uiSemi, fontSize: 13, color: 'rgba(242,235,223,0.7)' }}>Cancel</Text>
-      </TouchableOpacity>
+      <Text style={{ fontFamily: fonts.uiSemi, fontSize: 12.5, color: 'rgba(242,235,223,0.7)', marginTop: 14 }}>Tap ✓ to add it to your message</Text>
     </View>
   );
 }

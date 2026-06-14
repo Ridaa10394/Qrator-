@@ -26,13 +26,10 @@ export default function ProfileScreen({ s, a }: ScreenProps) {
         <Orb size={104} />
         <Text style={{ fontFamily: fonts.displaySemi, fontSize: 25, color: palette.ink, letterSpacing: -0.3, marginTop: 14 }}>{p.name}</Text>
         <Text style={{ fontFamily: fonts.ui, fontSize: 13, color: palette.muted }}>@{p.handle} · {meta}</Text>
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
+        <View style={{ marginTop: 14 }}>
           <TouchableOpacity onPress={a.openProfileEdit} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: palette.ink, paddingVertical: 9, paddingHorizontal: 18, borderRadius: 13 }}>
             <Icon d="M5 18.5 4 20l1.5-1L17 7.5 16.5 7 5 18.5ZM15 5.5l3 3" size={14} color={palette.canvas} />
             <Text style={{ fontFamily: fonts.uiBold, fontSize: 13, color: palette.canvas }}>Edit profile</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={a.retrainDNA} style={{ borderWidth: 1, borderColor: palette.lineInput, backgroundColor: palette.surface, paddingVertical: 9, paddingHorizontal: 16, borderRadius: 13 }}>
-            <Text style={{ fontFamily: fonts.uiBold, fontSize: 13, color: palette.ink }}>Retrain DNA</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -51,7 +48,13 @@ export default function ProfileScreen({ s, a }: ScreenProps) {
         </View>
       </View>
 
-      <Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, letterSpacing: 1, color: palette.faint, marginTop: 22, marginHorizontal: 2, marginBottom: 11 }}>YOUR CREATOR DNA</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginHorizontal: 2, marginBottom: 11 }}>
+        <Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, letterSpacing: 1, color: palette.faint }}>YOUR CREATOR DNA</Text>
+        <TouchableOpacity onPress={a.openDnaEdit} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Icon d="M5 18.5 4 20l1.5-1L17 7.5 16.5 7 5 18.5ZM15 5.5l3 3" size={13} color={palette.caputMortuum} />
+          <Text style={{ fontFamily: fonts.uiBold, fontSize: 12, color: palette.caputMortuum }}>Edit</Text>
+        </TouchableOpacity>
+      </View>
       <View style={{ gap: 11 }}>
         {dnaToTraits(s.dna, s.cadence).map((t) => (
           <View key={t.label} style={{ backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.line, borderRadius: 18, paddingVertical: 15, paddingHorizontal: 17 }}>
@@ -59,7 +62,9 @@ export default function ProfileScreen({ s, a }: ScreenProps) {
               <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: t.dot }} />
               <Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, letterSpacing: 0.6, color: palette.faint }}>{t.label.toUpperCase()}</Text>
             </View>
-            <Text style={{ fontFamily: fonts.uiSemi, fontSize: 15, color: palette.body, lineHeight: 20 }}>{t.value}</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingRight: 4 }}>
+              <Text numberOfLines={1} style={{ fontFamily: fonts.uiSemi, fontSize: 15, color: palette.body, lineHeight: 20 }}>{t.value}</Text>
+            </ScrollView>
           </View>
         ))}
       </View>

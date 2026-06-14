@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View,
+  Keyboard, ScrollView, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -26,12 +26,25 @@ export default function FeatureChatScreen({ s, a }: ScreenProps) {
     return () => clearTimeout(t);
   }, [messages.length]);
 
+  // Manual keyboard avoidance — resets cleanly on hide (incl. programmatic Keyboard.dismiss()),
+  // which the built-in KeyboardAvoidingView didn't on Android (left a gap below the input).
+  const [kb, setKb] = useState(0);
+  useEffect(() => {
+    const subs = [
+      Keyboard.addListener('keyboardDidShow', (e) => setKb(e.endCoordinates?.height ?? 0)),
+      Keyboard.addListener('keyboardWillShow', (e) => setKb(e.endCoordinates?.height ?? 0)),
+      Keyboard.addListener('keyboardDidHide', () => setKb(0)),
+      Keyboard.addListener('keyboardWillHide', () => setKb(0)),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
+  }, []);
+
   const sendActive = !!((s.chatInput && s.chatInput.trim()) || s.pendingPhoto || s.pendingImport);
   const pImp = s.pendingImport ? s.items[s.pendingImport] : null;
   const pImpKm = pImp ? kindMeta(pImp.kind) : null;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={{ flex: 1, paddingBottom: kb }}>
       {/* header */}
       <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 12, backgroundColor: palette.canvas, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: palette.line }}>
         <TouchableOpacity onPress={a.backHome} style={{ width: 38, height: 38, borderRadius: 13, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center' }}>
@@ -84,14 +97,15 @@ export default function FeatureChatScreen({ s, a }: ScreenProps) {
           <TouchableOpacity onPress={a.openAttach} style={{ width: 46, height: 46, borderRadius: 15, borderWidth: 1, borderColor: palette.lineInput, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center' }}>
             <Icon d="M12 6v12M6 12h12" size={22} color={palette.caputMortuum} strokeWidth={2.3} />
           </TouchableOpacity>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineInput, borderRadius: 16, paddingLeft: 15, paddingRight: 6, minHeight: 46 }}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineInput, borderRadius: 16, paddingLeft: 15, paddingRight: 6, paddingVertical: 6, minHeight: 46 }}>
             <TextInput
               value={s.chatInput}
               onChangeText={a.onChatInput}
-              onSubmitEditing={a.sendChat}
               placeholder={placeholderFor(s.feature)}
               placeholderTextColor="#B6AC97"
-              style={{ flex: 1, fontFamily: fonts.ui, fontSize: 14.5, color: palette.ink, paddingVertical: 8 }}
+              multiline
+              // grows line-by-line up to ~4 lines (lineHeight 20 × 4 + padding ≈ 94), then scrolls internally
+              style={{ flex: 1, fontFamily: fonts.ui, fontSize: 14.5, lineHeight: 20, color: palette.ink, paddingTop: 7, paddingBottom: 7, maxHeight: 96 }}
             />
             <TouchableOpacity onPress={a.openVoice} style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: '#EDE4D3', alignItems: 'center', justifyContent: 'center' }}>
               <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
@@ -105,7 +119,7 @@ export default function FeatureChatScreen({ s, a }: ScreenProps) {
           </TouchableOpacity>
         </View>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 

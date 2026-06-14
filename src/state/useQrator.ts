@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { Keyboard, Platform } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import {
   ChannelInfo,
   CreatorDNA,
+  DnaDraft,
   Feature,
   IdeaCard,
   Item,
   Kind,
   ScriptSegment,
-  SEED_ITEMS,
   buildSteps,
+  dnaToDraft,
+  draftToDna,
   greeting,
   itemToContent,
   itemToSourceText,
-  makeItem,
   rowToItem,
   segmentsOf,
 } from '../data';
@@ -69,6 +70,7 @@ export interface QState {
   authLoading: boolean;
   authError: string | null;
   userId: string | null;
+  authResolved: boolean;
   handle: string;
   personaId: string | null;
   channelId: string | null;
@@ -85,6 +87,8 @@ export interface QState {
   sel: Selections;
   profile: Profile;
   pDraft: Partial<Profile>;
+  dnaDraft: DnaDraft;
+  editTarget: 'profile' | 'dna';
   buildStep: number;
   activeTab: Tab;
   homeTab: 'ideas' | 'scripts' | 'seo';
@@ -121,6 +125,7 @@ const initialState: QState = {
   authLoading: false,
   authError: null,
   userId: null,
+  authResolved: false,
   handle: '',
   personaId: null,
   channelId: null,
@@ -136,19 +141,21 @@ const initialState: QState = {
   suConfirm: '',
   sel: { tone: [], niche: [], audience: [] },
   profile: {
-    name: 'Alex Rivera',
-    email: 'alex@channel.com',
-    handle: 'alexbuilds',
-    bio: 'Self-taught maker sharing the tools and workflows that actually work.',
+    name: '',
+    email: '',
+    handle: '',
+    bio: '',
   },
   pDraft: {},
+  dnaDraft: { tone: '', phrases: '', formats: '', audience: '', rhythm: '' },
+  editTarget: 'profile',
   buildStep: 0,
   activeTab: 'home',
   homeTab: 'ideas',
   feature: 'idea',
   chats: {},
-  items: { ...SEED_ITEMS },
-  saved: ['i1', 's1', 'q1'],
+  items: {},
+  saved: [],
   chatInput: '',
   pendingPhoto: false,
   pendingImport: null,
@@ -205,7 +212,10 @@ export function useQrator() {
       if (!active) return;
       sessionRef.current = data.session;
       const uid = data.session?.user.id;
-      if (!uid) return;
+      if (!uid) {
+        set({ authResolved: true });
+        return;
+      }
       set({ userId: uid });
       // Hydrate profile + the latest ready Creator DNA + saved/generated items.
       const [{ data: prof }, { data: persona }, { data: itemRows }] = await Promise.all([
@@ -234,6 +244,10 @@ export function useQrator() {
         // Returning users see their real content; first-timers keep the seed demo items.
         items: Object.keys(hydrated).length ? { ...s.items, ...hydrated } : s.items,
         saved: savedIds.length ? savedIds : s.saved,
+        authResolved: true,
+        // A logged-in user always lands on Home; onboarding (Connect) is reached via signup / Profile.
+        screen: s.screen === 'splash' ? 'home' : s.screen,
+        activeTab: 'home',
       }));
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
@@ -248,7 +262,10 @@ export function useQrator() {
 
   // ---- splash ----
   const leaveSplash = () =>
-    setFn((s) => (s.screen === 'splash' ? { screen: sessionRef.current ? 'connect' : 'login' } : {}));
+    setFn((s) => {
+      if (s.screen !== 'splash') return {};
+      return sessionRef.current ? { screen: 'home', activeTab: 'home' } : { screen: 'login' };
+    });
 
   // ---- auth ----
   const onEmail = (v: string) => set({ email: v, authError: null });
@@ -275,7 +292,6 @@ export function useQrator() {
       profile: { ...s.profile, email: data.user?.email ?? s.profile.email },
     }));
   };
-  const googleComingSoon = () => toast('Google sign-in is coming soon');
   const logout = async () => {
     await supabase.auth.signOut();
     sessionRef.current = null;
@@ -467,9 +483,13 @@ export function useQrator() {
       if (!data || data.error || !data.item) throw new Error(data?.error || 'generation failed');
       pushCard(f, rowToItem(data.item));
     } catch {
-      // offline / rate-limited fallback so the studio still works in a demo
-      pushCard(f, makeItem(f, prompt, nid(), src));
-      toast('Generated offline');
+      // no mock fallback — drop the typing indicator and surface the failure
+      setFn((cur) => {
+        const chats = { ...cur.chats };
+        chats[f] = (chats[f] || []).filter((m) => m.id !== 'typing');
+        return { chats };
+      });
+      toast('Generation failed — try again');
     }
   };
 
@@ -516,6 +536,7 @@ export function useQrator() {
   // ---- voice ----
   const openVoice = () => {
     clearTimers();
+    Keyboard.dismiss();
     set({ showVoice: true, voiceText: '' });
     // Native: the WhisperVoice component records + transcribes on-device (see submitVoice/cancelVoice).
     if (Platform.OS !== 'web') return;
@@ -535,19 +556,16 @@ export function useQrator() {
     }, 52);
     pushT(iv);
   };
-  // Web mock: voice sends when they tap send in the overlay.
+  // Web mock: drop the (mock) transcript into the input; the user reviews + taps send themselves.
   const stopVoice = () => {
     clearTimers();
     const text = (stateRef.current.voiceText || '').trim();
-    set({ showVoice: false, chatInput: text });
-    if (text) pushT(setTimeout(() => sendChat(), 60));
+    set({ showVoice: false, voiceText: '', chatInput: text });
   };
-  // Native: WhisperVoice hands back the final on-device transcript (or '' to abort).
+  // Native: WhisperVoice hands back the final on-device transcript — fill the input, don't auto-send.
   const submitVoice = (text: string) => {
     clearTimers();
-    const t = (text || '').trim();
-    set({ showVoice: false, voiceText: '', chatInput: t });
-    if (t) pushT(setTimeout(() => sendChat(), 60));
+    set({ showVoice: false, voiceText: '', chatInput: (text || '').trim() });
   };
   const cancelVoice = () => {
     clearTimers();
@@ -562,7 +580,10 @@ export function useQrator() {
   // ---- sheets ----
   const openPicker = () => set({ showPicker: true });
   const closePicker = () => set({ showPicker: false });
-  const openAttach = () => set({ showAttach: true });
+  const openAttach = () => {
+    Keyboard.dismiss();
+    set({ showAttach: true });
+  };
   const closeAttach = () => set({ showAttach: false });
 
   // ---- editor ----
@@ -648,12 +669,43 @@ export function useQrator() {
   const toggleType = () => setFn((s) => ({ userType: s.userType === 'new' ? 'established' : 'new' }));
 
   // ---- profile ----
-  const openProfileEdit = () => setFn((s) => ({ screen: 'profileEdit', pDraft: { ...s.profile } }));
+  const openProfileEdit = () => setFn((s) => ({ screen: 'profileEdit', editTarget: 'profile', pDraft: { ...s.profile }, dnaDraft: dnaToDraft(s.dna, s.cadence) }));
+  const openDnaEdit = () => setFn((s) => ({ screen: 'profileEdit', editTarget: 'dna', pDraft: { ...s.profile }, dnaDraft: dnaToDraft(s.dna, s.cadence) }));
   const onP = (field: keyof Profile, v: string) =>
     setFn((s) => ({ pDraft: { ...s.pDraft, [field]: field === 'handle' ? v.replace(/[^a-zA-Z0-9_.-]/g, '') : v } }));
-  const saveProfile = () => {
-    setFn((s) => ({ profile: { ...s.profile, ...s.pDraft }, screen: 'profile' as Screen }));
+  const onPDna = (field: keyof DnaDraft, v: string) =>
+    setFn((s) => ({ dnaDraft: { ...s.dnaDraft, [field]: v } }));
+  // Columns to persist on the personas row when DNA is edited (mirror analyze-dna's write).
+  const dnaCols = (dna: CreatorDNA, cadence: string | null) => ({
+    traits: dna,
+    tone: dna.tone?.value ?? null,
+    signature_phrases: dna.catchphrases.map((c) => c.phrase),
+    formats: dna.video_formats.map((f) => f.format),
+    audience: dna.target_audience,
+    niche: dna.niche ? [dna.niche] : [],
+    cadence,
+  });
+  const saveProfile = async () => {
+    const s = stateRef.current;
+    const profile = { ...s.profile, ...s.pDraft };
+    const dna = draftToDna(s.dnaDraft, s.dna);
+    const cadence = (s.dnaDraft.rhythm || '').trim() || s.cadence;
+    set({ profile, dna, cadence, screen: 'profile' });
     toast('Profile updated');
+    const uid = s.userId;
+    if (!uid) return;
+    supabase.from('profiles').update({ name: profile.name, handle: profile.handle, bio: profile.bio }).eq('id', uid).then(() => {});
+    if (s.personaId) {
+      supabase.from('personas').update(dnaCols(dna, cadence)).eq('id', s.personaId).then(() => {});
+    } else {
+      // No analyzed persona yet — create one so the edited DNA persists + powers generation.
+      const { data } = await supabase
+        .from('personas')
+        .insert({ user_id: uid, status: 'ready', source: 'starter', ...dnaCols(dna, cadence) })
+        .select('id')
+        .maybeSingle();
+      if (data?.id) set({ personaId: data.id });
+    }
   };
   const cancelProfile = () => set({ screen: 'profile' });
 
@@ -678,11 +730,11 @@ export function useQrator() {
     state,
     actions: {
       leaveSplash,
-      onEmail, onPassword, doLogin, logout, googleComingSoon, connect, enterApp,
+      onEmail, onPassword, doLogin, logout, connect, enterApp,
       goSignup, backToLogin, onSu, submitSignup,
       goHandle, backToConnect, onHandle, submitHandle, retrainDNA,
       goStarter, toggleSel, submitStarter,
-      openProfileEdit, onP, saveProfile, cancelProfile,
+      openProfileEdit, openDnaEdit, onP, onPDna, saveProfile, cancelProfile,
       goTab, backHome, openFeature, onChatInput, sendChat, pickImport, removeImport, removePhoto,
       saveItem, openVoice, stopVoice, submitVoice, cancelVoice, openCamera, closeCamera, capturePhoto,
       openPicker, closePicker, openAttach, closeAttach,

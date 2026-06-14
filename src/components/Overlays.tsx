@@ -52,20 +52,7 @@ export function AttachSheet({ s, a }: ScreenProps) {
     <Backdrop onClose={a.closeAttach}>
       <Text style={{ fontFamily: fonts.displaySemi, fontSize: 20, color: palette.ink, marginHorizontal: 2, marginBottom: 14, letterSpacing: -0.3 }}>Add to chat</Text>
       <View style={{ gap: 10 }}>
-        <TouchableOpacity activeOpacity={0.85} onPress={a.openCamera} style={row}>
-          <View style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: '#EDE4D3', alignItems: 'center', justifyContent: 'center' }}>
-            <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
-              <Path d="M4 8.5A2 2 0 0 1 6 6.5h1.4l1-1.6A1 1 0 0 1 9.3 4.5h5.4a1 1 0 0 1 .9.5l1 1.6H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8Z" stroke={palette.coffee} strokeWidth={2} strokeLinejoin="round" />
-              <Circle cx={12} cy={12.5} r={3.2} stroke={palette.coffee} strokeWidth={2} />
-            </Svg>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontFamily: fonts.uiBold, fontSize: 15.5, color: palette.ink }}>Take a photo</Text>
-            <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: palette.muted, marginTop: 1 }}>Use your camera as reference</Text>
-          </View>
-        </TouchableOpacity>
-
-        <Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, letterSpacing: 0.6, color: palette.faint, marginTop: 8, marginHorizontal: 2, marginBottom: 2 }}>IMPORT FROM LIBRARY</Text>
+        <Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, letterSpacing: 0.6, color: palette.faint, marginHorizontal: 2, marginBottom: 2 }}>IMPORT FROM LIBRARY</Text>
         {importItems.length === 0 ? (
           <Text style={{ fontFamily: fonts.ui, fontSize: 13, color: palette.faint, textAlign: 'center', paddingVertical: 10 }}>Nothing in your library to import yet.</Text>
         ) : (
@@ -92,6 +79,7 @@ export function AttachSheet({ s, a }: ScreenProps) {
 
 export function VoiceOverlay({ s, a }: ScreenProps) {
   const blink = useRef(new Animated.Value(1)).current;
+  const insets = useSafeAreaInsets();
   useEffect(() => {
     if (!s.showVoice) return;
     const loop = Animated.loop(
@@ -107,6 +95,9 @@ export function VoiceOverlay({ s, a }: ScreenProps) {
   if (!s.showVoice) return null;
   return (
     <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(26,36,54,0.65)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, zIndex: 75 }}>
+      <TouchableOpacity onPress={a.cancelVoice} style={{ position: 'absolute', top: insets.top + 14, right: 20, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(242,235,223,0.14)', alignItems: 'center', justifyContent: 'center' }}>
+        <Icon d="M6 6l12 12M18 6L6 18" size={20} color={palette.canvas} strokeWidth={2.4} />
+      </TouchableOpacity>
       <View style={{ width: 230, height: 230, alignItems: 'center', justifyContent: 'center' }}>
         <PulseRing delay={0} />
         <PulseRing delay={900} />
@@ -121,9 +112,9 @@ export function VoiceOverlay({ s, a }: ScreenProps) {
       </View>
       <WaveBars />
       <TouchableOpacity onPress={a.stopVoice} style={{ marginTop: 30, width: 64, height: 64, borderRadius: 32, backgroundColor: palette.caputMortuum, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon d="M5 12h14M13 6l6 6-6 6" size={22} color={palette.canvas} strokeWidth={2.4} />
+        <Icon d="M5 12.5l4.5 4.5L19 7.5" size={24} color={palette.canvas} strokeWidth={2.6} />
       </TouchableOpacity>
-      <Text style={{ fontFamily: fonts.uiSemi, fontSize: 12.5, color: 'rgba(242,235,223,0.7)', marginTop: 14 }}>Tap to send · transcribing on-device</Text>
+      <Text style={{ fontFamily: fonts.uiSemi, fontSize: 12.5, color: 'rgba(242,235,223,0.7)', marginTop: 14 }}>Tap ✓ to add it to your message</Text>
     </View>
   );
 }

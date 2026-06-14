@@ -11,7 +11,7 @@ export default function HandleScreen({ s, a }: ScreenProps) {
   const filled = !!(s.handle || '').trim();
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={0}>
       <View style={{ flex: 1, paddingTop: insets.top + 12, paddingHorizontal: 28, paddingBottom: 30 }}>
         <TouchableOpacity onPress={a.backToConnect} style={{ width: 38, height: 38, borderRadius: 13, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center' }}>
           <Icon d="M15 6l-6 6 6 6" size={18} color={palette.ink} strokeWidth={2.2} />

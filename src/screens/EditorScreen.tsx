@@ -11,7 +11,7 @@ export default function EditorScreen({ s, a }: ScreenProps) {
   const title = ({ idea: 'Edit ideas', script: 'Edit script', seo: 'Edit SEO' } as Record<string, string>)[k || ''] || 'Edit';
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: palette.canvas }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: palette.canvas }} behavior="padding" keyboardVerticalOffset={0}>
       <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: palette.line }}>
         <TouchableOpacity onPress={a.cancelEdit}>
           <Text style={{ fontFamily: fonts.uiSemi, fontSize: 15, color: palette.bodyMuted }}>Cancel</Text>

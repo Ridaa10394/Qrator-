@@ -1,6 +1,6 @@
-// Gemini 2.5-flash JSON wrapper. (Free tier on this account is 2.5-flash only.)
+// Gemini JSON wrapper.
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY')!;
-const MODEL = 'gemini-2.5-flash';
+const MODEL = 'gemini-3.1-flash-lite';
 
 // Pass thinkingBudget: 0 to disable thinking (fast/cheap); omit to let the model
 // think dynamically (better for reasoning-heavy, evidence-grounded prompts).
