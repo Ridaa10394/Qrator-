@@ -3,7 +3,7 @@ import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import Icon from '../components/Icon';
-import { wordCount } from '../data';
+import { estDuration, formatTs, wordCount } from '../data';
 import { fonts, palette } from '../theme';
 import { ScreenProps } from './props';
 
@@ -47,7 +47,7 @@ export default function TeleprompterScreen({ s, a }: ScreenProps) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={{ fontFamily: fonts.uiBold, fontSize: 15, color: palette.ink }}>{it.title}</Text>
-                  <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: palette.faint, marginTop: 3 }}>{wc} words · ~{Math.max(1, Math.round(wc / 130))} min read</Text>
+                  <Text style={{ fontFamily: fonts.ui, fontSize: 12.5, color: palette.faint, marginTop: 3 }}>{wc} words · ~{formatTs(estDuration(it))} on camera</Text>
                 </View>
                 <Icon d="M9 6l6 6-6 6" size={18} color="#C3B89F" strokeWidth={2.2} />
               </TouchableOpacity>

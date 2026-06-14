@@ -4,19 +4,45 @@ import { palette } from './theme';
 export type Kind = 'idea' | 'script' | 'seo';
 export type Feature = 'idea' | 'script' | 'seo' | 'teleprompter';
 
+// A single beat of a camera-ready script. `say` is read verbatim off the teleprompter;
+// `direction` is a delivery/visual cue and is NOT spoken aloud.
+export interface ScriptSegment {
+  label: string;
+  say: string;
+  direction?: string;
+}
+
+// A richer brainstorm idea (the Generation prompt's idea shape).
+export interface IdeaCard {
+  title: string;
+  angle: string;
+  why_now?: string;
+}
+
+export interface ThumbnailConcept {
+  visual: string;
+  text_overlay: string;
+}
+
 export interface Item {
   id: string;
   kind: Kind;
   title: string;
   meta: string;
-  ideas?: string[];
-  hook?: string;
+  // idea
+  ideaCards?: IdeaCard[]; // rich ideas (title/angle/why_now)
+  ideas?: string[]; // legacy flat ideas (SEED items / offline)
+  // script
+  segments?: ScriptSegment[]; // timestamped, camera-ready script
+  hook?: string; // legacy script fields (SEED items / back-compat)
   intro?: string;
   points?: string[];
   cta?: string;
+  // seo
   seoTitle?: string;
   desc?: string;
   tags?: string[];
+  thumbnail?: ThumbnailConcept;
 }
 
 // SVG path data (24x24 viewBox) — matches the design icons.
@@ -157,6 +183,8 @@ export function greeting(f: Feature) {
 
 const titleCase = (s: string) => (s || '').replace(/\b\w/g, (c) => c.toUpperCase());
 
+// Offline fallback (used when the generate Edge Function is unreachable / rate-limited).
+// Produces the same shapes the real generator returns, so cards/editor/prompter render identically.
 export function makeItem(f: Feature, prompt: string, id: string, src: Item | null): Item {
   const p = (prompt || 'your topic').trim();
   const fromKind = src ? src.kind : null;
@@ -166,7 +194,10 @@ export function makeItem(f: Feature, prompt: string, id: string, src: Item | nul
       fromKind === 'script'
         ? [`A follow-up to "${p}"`, `The mistakes I made in "${p}"`, `"${p}" — 6 months later`, `Reacting to your comments on "${p}"`]
         : [`The honest truth about ${p} (no hype)`, `I tested ${p} for 7 days — here's what happened`, `${p}: 5 things nobody tells you`, `Turn ${p} into a weekend project`];
-    return { id, kind: 'idea', title, meta: 'Just now', ideas: base };
+    return {
+      id, kind: 'idea', title, meta: 'Just now',
+      ideaCards: base.map((t) => ({ title: t, angle: `A fresh take on ${p}.`, why_now: 'Evergreen for your audience.' })),
+    };
   }
   if (f === 'script') {
     return {
@@ -174,10 +205,14 @@ export function makeItem(f: Feature, prompt: string, id: string, src: Item | nul
       kind: 'script',
       title: titleCase(p),
       meta: 'Just now',
-      hook: `What if ${p} is way simpler than everyone makes it look? I spent a week finding out.`,
-      intro: "Quick heads up: no sponsors, just what actually worked. Let's get into it.",
-      points: [`Why ${p} matters more in 2026`, 'The one mistake beginners always make', 'My exact step-by-step setup', 'The result, with real numbers'],
-      cta: "If this helped, subscribe — next week I'm going deeper. See you then.",
+      segments: [
+        { label: 'Hook', say: `What if ${p} is way simpler than everyone makes it look? I spent a week finding out.`, direction: 'Straight to camera, high energy.' },
+        { label: 'Intro', say: "Quick heads up: no sponsors, just what actually worked. Let's get into it.", direction: 'Warm smile.' },
+        { label: 'Point 1', say: `Here's why ${p} matters more in 2026 than it used to.`, direction: 'B-roll of the topic.' },
+        { label: 'Point 2', say: 'The one mistake beginners always make — and the quick fix.' },
+        { label: 'Point 3', say: 'My exact step-by-step setup, start to finish.', direction: 'Screen recording.' },
+        { label: 'Call to action', say: "If this helped, subscribe — next week I'm going deeper. See you then." },
+      ],
     };
   }
   // seo
@@ -189,20 +224,92 @@ export function makeItem(f: Feature, prompt: string, id: string, src: Item | nul
     seoTitle: `${titleCase(p)} — The Honest Guide (2026)`,
     desc: `Everything I learned about ${p}, in one video. Full breakdown, timestamps and resources below. No fluff, no sponsors.`,
     tags: ['#' + p.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 16), '#youtube', '#creator', '#howto', '#2026'],
+    thumbnail: { visual: `Close-up reaction shot next to ${p}`, text_overlay: titleCase(p) },
   };
 }
 
+// ---- script timing (timestamps computed deterministically from word count) ----
+const WPM = 140; // average spoken pace
+
+export interface SegmentView extends ScriptSegment {
+  startSec: number;
+  ts: string; // "m:ss"
+}
+
+const words = (t?: string) => (t || '').trim().split(/\s+/).filter(Boolean).length;
+
+// Resolve an item's script into segments — synthesizing them from legacy hook/intro/points/cta
+// so older scripts (SEED `s1`, pre-migration rows) still render in the new card/prompter.
+export function segmentsOf(it: Item): ScriptSegment[] {
+  if (it.segments?.length) return it.segments;
+  const segs: ScriptSegment[] = [];
+  if (it.hook) segs.push({ label: 'Hook', say: it.hook });
+  if (it.intro) segs.push({ label: 'Intro', say: it.intro });
+  (it.points || []).forEach((p, i) => segs.push({ label: `Point ${i + 1}`, say: p }));
+  if (it.cta) segs.push({ label: 'Call to action', say: it.cta });
+  return segs;
+}
+
+export function formatTs(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+// Segments with a running start-timestamp (estimated from cumulative spoken words).
+export function scriptSegmentsView(it: Item): SegmentView[] {
+  let acc = 0;
+  return segmentsOf(it).map((sg) => {
+    const startSec = acc;
+    acc += Math.max(2, Math.round((words(sg.say) / WPM) * 60));
+    return { ...sg, startSec, ts: formatTs(startSec) };
+  });
+}
+
+export function estDuration(it: Item): number {
+  return Math.round((segmentsOf(it).reduce((n, sg) => n + words(sg.say), 0) / WPM) * 60);
+}
+
 export function scriptText(it: Item): string[] {
-  const parts: string[] = [];
-  if (it.hook) parts.push(it.hook);
-  if (it.intro) parts.push(it.intro);
-  (it.points || []).forEach((p) => parts.push(p));
-  if (it.cta) parts.push(it.cta);
-  return parts;
+  return segmentsOf(it).map((sg) => sg.say);
 }
 
 export function wordCount(it: Item) {
   return scriptText(it).join(' ').split(/\s+/).filter(Boolean).length;
+}
+
+// ---- Supabase `items` row <-> Item mappers ----
+// Generated content is stored Item-friendly in `content` jsonb, so mapping stays trivial.
+export function rowToItem(row: any): Item {
+  const c = row?.content || {};
+  const base: Item = {
+    id: row.id,
+    kind: row.kind,
+    title: row.title || c.title || c.seoTitle || 'Untitled',
+    meta: 'Saved',
+  };
+  if (row.kind === 'idea') base.ideaCards = c.ideas || c.ideaCards || [];
+  if (row.kind === 'script') base.segments = c.segments || [];
+  if (row.kind === 'seo') {
+    base.seoTitle = c.seoTitle || row.title;
+    base.desc = c.desc;
+    base.tags = c.tags || [];
+    base.thumbnail = c.thumbnail;
+  }
+  return base;
+}
+
+export function itemToContent(it: Item): Record<string, unknown> {
+  if (it.kind === 'idea') return { title: it.title, ideas: it.ideaCards || (it.ideas || []).map((t) => ({ title: t, angle: '', why_now: '' })) };
+  if (it.kind === 'script') return { title: it.title, segments: segmentsOf(it) };
+  return { seoTitle: it.seoTitle || it.title, desc: it.desc || '', tags: it.tags || [], thumbnail: it.thumbnail || null };
+}
+
+// A compact text rendering of an item, used when it's imported as the source for another feature.
+export function itemToSourceText(it: Item): string {
+  if (it.kind === 'idea') return `Ideas: ${(it.ideaCards || []).map((c) => c.title).join('; ') || (it.ideas || []).join('; ')}`;
+  if (it.kind === 'script') return `Script "${it.title}":\n${scriptText(it).join(' ')}`;
+  return `SEO "${it.seoTitle || it.title}": ${it.desc || ''}`;
 }
 
 // What each feature is allowed to import (per the user's spec):

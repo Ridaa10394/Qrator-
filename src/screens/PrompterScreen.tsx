@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Path } from 'react-native-svg';
 import Icon from '../components/Icon';
-import { scriptText } from '../data';
+import { scriptSegmentsView } from '../data';
 import { fonts, palette } from '../theme';
 import { ScreenProps } from './props';
 
@@ -13,7 +13,7 @@ const READER = palette.bezel;
 export default function PrompterScreen({ s, a }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const it = s.promptId ? s.items[s.promptId] : null;
-  const lines = it ? scriptText(it) : [];
+  const segs = it ? scriptSegmentsView(it) : [];
 
   const scrollRef = useRef<ScrollView>(null);
   const offset = useRef(0);
@@ -102,8 +102,16 @@ export default function PrompterScreen({ s, a }: ScreenProps) {
           contentContainerStyle={{ paddingTop: padV, paddingBottom: padV * 1.3, paddingLeft: 36, paddingRight: 28 }}
           style={{ transform: [{ scaleX: s.promptMirror ? -1 : 1 }] }}
         >
-          {lines.map((ln, i) => (
-            <Text key={i} style={{ fontFamily: fonts.display, fontSize: s.promptFont, lineHeight: s.promptFont * 1.45, color: palette.canvas, marginBottom: 26, letterSpacing: -0.2 }}>{ln}</Text>
+          {segs.map((sg, i) => (
+            <View key={i} style={{ marginBottom: 34 }}>
+              <Text style={{ fontFamily: fonts.uiBold, fontSize: Math.max(12, s.promptFont * 0.34), letterSpacing: 1.2, color: palette.tan, marginBottom: 9 }}>
+                {sg.ts} · {sg.label.toUpperCase()}
+              </Text>
+              <Text style={{ fontFamily: fonts.display, fontSize: s.promptFont, lineHeight: s.promptFont * 1.45, color: palette.canvas, letterSpacing: -0.2 }}>{sg.say}</Text>
+              {!!sg.direction && (
+                <Text style={{ fontFamily: fonts.uiMed, fontSize: Math.max(13, s.promptFont * 0.42), lineHeight: Math.max(13, s.promptFont * 0.42) * 1.35, color: 'rgba(213,184,147,0.7)', marginTop: 11 }}>🎬 {sg.direction}</Text>
+              )}
+            </View>
           ))}
         </ScrollView>
       </View>

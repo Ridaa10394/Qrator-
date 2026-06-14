@@ -1,18 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import {
   ChannelInfo,
   CreatorDNA,
   Feature,
+  IdeaCard,
   Item,
   Kind,
+  ScriptSegment,
   SEED_ITEMS,
   buildSteps,
   greeting,
+  itemToContent,
+  itemToSourceText,
   makeItem,
+  rowToItem,
+  segmentsOf,
 } from '../data';
 import { supabase } from '../lib/supabase';
 import { fetchCaptions } from '../lib/captions';
+
+const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
 export type Screen =
   | 'splash' | 'login' | 'signup' | 'connect' | 'handle' | 'starter' | 'building'
@@ -41,13 +50,15 @@ export interface Message {
 
 export interface EditDraft {
   title?: string;
-  ideasText?: string;
-  hook?: string;
-  intro?: string;
-  pointsText?: string;
-  cta?: string;
+  // idea
+  ideaCards?: IdeaCard[];
+  // script
+  segments?: ScriptSegment[];
+  // seo
   desc?: string;
   tagsText?: string;
+  thumbVisual?: string;
+  thumbText?: string;
 }
 
 export interface QState {
@@ -196,13 +207,17 @@ export function useQrator() {
       const uid = data.session?.user.id;
       if (!uid) return;
       set({ userId: uid });
-      // Hydrate profile + the latest ready Creator DNA so returning users keep their DNA.
-      const [{ data: prof }, { data: persona }] = await Promise.all([
+      // Hydrate profile + the latest ready Creator DNA + saved/generated items.
+      const [{ data: prof }, { data: persona }, { data: itemRows }] = await Promise.all([
         supabase.from('profiles').select('name,handle,email,bio,user_type').eq('id', uid).maybeSingle(),
         supabase.from('personas').select('*').eq('user_id', uid).eq('status', 'ready')
           .order('updated_at', { ascending: false }).limit(1).maybeSingle(),
+        supabase.from('items').select('*').eq('user_id', uid).order('updated_at', { ascending: false }).limit(60),
       ]);
       if (!active) return;
+      const hydrated: Record<string, Item> = {};
+      (itemRows ?? []).forEach((r: any) => { hydrated[r.id] = rowToItem(r); });
+      const savedIds = (itemRows ?? []).filter((r: any) => r.is_saved).map((r: any) => r.id);
       setFn((s) => ({
         profile: {
           ...s.profile,
@@ -216,6 +231,9 @@ export function useQrator() {
         cadence: persona?.cadence ?? s.cadence,
         personaId: persona?.id ?? s.personaId,
         channelId: persona?.channel_id ?? s.channelId,
+        // Returning users see their real content; first-timers keep the seed demo items.
+        items: Object.keys(hydrated).length ? { ...s.items, ...hydrated } : s.items,
+        saved: savedIds.length ? savedIds : s.saved,
       }));
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
@@ -421,17 +439,38 @@ export function useQrator() {
 
   const onChatInput = (v: string) => set({ chatInput: v });
 
-  const deliver = (f: Feature, prompt: string, src: Item | null) => {
-    const itemId = nid();
-    const item = makeItem(f, prompt, itemId, src);
+  // Replace the typing indicator in feature `f` with the generated card.
+  const pushCard = (f: Feature, item: Item) => {
     setFn((s) => {
-      const items = { ...s.items, [itemId]: item };
+      const items = { ...s.items, [item.id]: item };
       const chats = { ...s.chats };
       const list = (chats[f] || []).filter((m) => m.id !== 'typing');
-      list.push({ id: nid(), role: 'ai', kind: 'card', itemId });
+      list.push({ id: nid(), role: 'ai', kind: 'card', itemId: item.id });
       chats[f] = list;
       return { items, chats };
     });
+  };
+
+  // Real generation: persona DNA + transcript exemplars + chat history -> Gemini -> persisted item.
+  const runGenerate = async (f: Feature, prompt: string, src: Item | null) => {
+    const s = stateRef.current;
+    const history = (s.chats[f] || [])
+      .filter((m) => m.kind === 'text' && m.text)
+      .slice(-8)
+      .map((m) => ({ role: m.role, text: m.text as string }));
+    const sourceContent = src ? itemToSourceText(src) : undefined;
+    try {
+      const { data, error } = await supabase.functions.invoke('generate', {
+        body: { personaId: s.personaId, kind: f, prompt, sourceContent, sourceItemId: src && isUuid(src.id) ? src.id : undefined, history },
+      });
+      if (error) throw new Error(error.message);
+      if (!data || data.error || !data.item) throw new Error(data?.error || 'generation failed');
+      pushCard(f, rowToItem(data.item));
+    } catch {
+      // offline / rate-limited fallback so the studio still works in a demo
+      pushCard(f, makeItem(f, prompt, nid(), src));
+      toast('Generated offline');
+    }
   };
 
   const sendChat = () => {
@@ -452,7 +491,7 @@ export function useQrator() {
     set({ chats, chatInput: '', pendingPhoto: false, pendingImport: null });
     clearTimers();
     const prompt = txt || (src ? src.title : '');
-    pushT(setTimeout(() => deliver(f, prompt, src), 1500));
+    runGenerate(f, prompt, src);
   };
 
   const pickImport = (srcId: string) => {
@@ -471,11 +510,16 @@ export function useQrator() {
   const saveItem = (itemId: string) => {
     setFn((s) => ({ saved: s.saved.includes(itemId) ? s.saved : [itemId, ...s.saved] }));
     toast('Saved to Library');
+    if (isUuid(itemId)) supabase.from('items').update({ is_saved: true }).eq('id', itemId).then(() => {});
   };
 
   // ---- voice ----
   const openVoice = () => {
     clearTimers();
+    set({ showVoice: true, voiceText: '' });
+    // Native: the WhisperVoice component records + transcribes on-device (see submitVoice/cancelVoice).
+    if (Platform.OS !== 'web') return;
+    // Web has no on-device Whisper — type out a sample so the UI still demos.
     const s = stateRef.current;
     const samples: Record<string, string> = {
       idea: 'My channel is about AI tools for learning',
@@ -483,7 +527,6 @@ export function useQrator() {
       seo: 'Best AI study tools in 2026',
     };
     const phrase = samples[s.feature] || 'My next video idea';
-    set({ showVoice: true, voiceText: '' });
     let i = 0;
     const iv = setInterval(() => {
       i++;
@@ -492,12 +535,23 @@ export function useQrator() {
     }, 52);
     pushT(iv);
   };
-  // Per the user's final spec: voice only sends when they tap send in the overlay.
+  // Web mock: voice sends when they tap send in the overlay.
   const stopVoice = () => {
     clearTimers();
     const text = (stateRef.current.voiceText || '').trim();
     set({ showVoice: false, chatInput: text });
     if (text) pushT(setTimeout(() => sendChat(), 60));
+  };
+  // Native: WhisperVoice hands back the final on-device transcript (or '' to abort).
+  const submitVoice = (text: string) => {
+    clearTimers();
+    const t = (text || '').trim();
+    set({ showVoice: false, voiceText: '', chatInput: t });
+    if (t) pushT(setTimeout(() => sendChat(), 60));
+  };
+  const cancelVoice = () => {
+    clearTimers();
+    set({ showVoice: false, voiceText: '' });
   };
 
   // ---- camera ----
@@ -516,22 +570,37 @@ export function useQrator() {
     const it = stateRef.current.items[id];
     if (!it) return;
     const d: EditDraft = { title: it.title };
-    if (it.kind === 'idea') d.ideasText = (it.ideas || []).join('\n');
-    if (it.kind === 'script') {
-      d.hook = it.hook;
-      d.intro = it.intro;
-      d.pointsText = (it.points || []).join('\n');
-      d.cta = it.cta;
-    }
+    if (it.kind === 'idea')
+      d.ideaCards = (it.ideaCards?.length ? it.ideaCards : (it.ideas || []).map((t) => ({ title: t, angle: '', why_now: '' }))).map((c) => ({ ...c }));
+    if (it.kind === 'script') d.segments = segmentsOf(it).map((sg) => ({ ...sg }));
     if (it.kind === 'seo') {
       d.title = it.seoTitle || it.title;
       d.desc = it.desc;
       d.tagsText = (it.tags || []).join(', ');
+      d.thumbVisual = it.thumbnail?.visual;
+      d.thumbText = it.thumbnail?.text_overlay;
     }
     clearTimers();
     set({ screen: 'editor', editId: id, editScope: scope, editKind: it.kind, editDraft: d, showPicker: false });
   };
   const setDraft = (k: keyof EditDraft, v: string) => setFn((s) => ({ editDraft: { ...s.editDraft, [k]: v } }));
+
+  // segment list editing (script)
+  const setSegment = (i: number, field: keyof ScriptSegment, v: string) =>
+    setFn((s) => { const a = [...(s.editDraft.segments || [])]; a[i] = { ...a[i], [field]: v }; return { editDraft: { ...s.editDraft, segments: a } }; });
+  const addSegment = () =>
+    setFn((s) => ({ editDraft: { ...s.editDraft, segments: [...(s.editDraft.segments || []), { label: 'Segment', say: '', direction: '' }] } }));
+  const removeSegment = (i: number) =>
+    setFn((s) => { const a = [...(s.editDraft.segments || [])]; a.splice(i, 1); return { editDraft: { ...s.editDraft, segments: a } }; });
+
+  // idea-card list editing (brainstorm)
+  const setIdeaCard = (i: number, field: keyof IdeaCard, v: string) =>
+    setFn((s) => { const a = [...(s.editDraft.ideaCards || [])]; a[i] = { ...a[i], [field]: v }; return { editDraft: { ...s.editDraft, ideaCards: a } }; });
+  const addIdeaCard = () =>
+    setFn((s) => ({ editDraft: { ...s.editDraft, ideaCards: [...(s.editDraft.ideaCards || []), { title: '', angle: '', why_now: '' }] } }));
+  const removeIdeaCard = (i: number) =>
+    setFn((s) => { const a = [...(s.editDraft.ideaCards || [])]; a.splice(i, 1); return { editDraft: { ...s.editDraft, ideaCards: a } }; });
+
   const saveEdit = () => {
     const s = stateRef.current;
     const id = s.editId!;
@@ -539,25 +608,29 @@ export function useQrator() {
     const d = s.editDraft;
     const prev = s.items[id] || ({} as Item);
     const it: Item = { ...prev, id, kind: k };
-    const split = (x?: string) => (x || '').split('\n').map((v) => v.trim()).filter(Boolean);
     if (k === 'idea') {
       it.title = d.title || '';
-      it.ideas = split(d.ideasText);
+      it.ideaCards = (d.ideaCards || [])
+        .filter((c) => (c.title || '').trim())
+        .map((c) => ({ title: c.title.trim(), angle: (c.angle || '').trim(), why_now: (c.why_now || '').trim() || undefined }));
+      it.ideas = undefined;
     }
     if (k === 'script') {
       it.title = d.title || '';
-      it.hook = d.hook;
-      it.intro = d.intro;
-      it.points = split(d.pointsText);
-      it.cta = d.cta;
+      it.segments = (d.segments || [])
+        .filter((sg) => (sg.say || '').trim())
+        .map((sg) => ({ label: (sg.label || '').trim() || 'Segment', say: sg.say.trim(), direction: (sg.direction || '').trim() || undefined }));
+      it.hook = undefined; it.intro = undefined; it.points = undefined; it.cta = undefined;
     }
     if (k === 'seo') {
       it.title = d.title || '';
       it.seoTitle = d.title;
       it.desc = d.desc;
       it.tags = (d.tagsText || '').split(',').map((x) => x.trim()).filter(Boolean);
+      it.thumbnail = d.thumbVisual || d.thumbText ? { visual: d.thumbVisual || '', text_overlay: d.thumbText || '' } : undefined;
     }
     it.meta = 'Edited just now';
+    if (isUuid(id)) supabase.from('items').update({ title: it.title, content: itemToContent(it) }).eq('id', id).then(() => {});
     const back = s.editScope === 'library' ? 'library' : 'feature';
     setFn((cur) => ({
       items: { ...cur.items, [id]: it },
@@ -611,9 +684,10 @@ export function useQrator() {
       goStarter, toggleSel, submitStarter,
       openProfileEdit, onP, saveProfile, cancelProfile,
       goTab, backHome, openFeature, onChatInput, sendChat, pickImport, removeImport, removePhoto,
-      saveItem, openVoice, stopVoice, openCamera, closeCamera, capturePhoto,
+      saveItem, openVoice, stopVoice, submitVoice, cancelVoice, openCamera, closeCamera, capturePhoto,
       openPicker, closePicker, openAttach, closeAttach,
       openEditor, setDraft, saveEdit, cancelEdit, toggleType,
+      setSegment, addSegment, removeSegment, setIdeaCard, addIdeaCard, removeIdeaCard,
       promptFromScript, setPlaying, togglePlay, speedUp, speedDown, fontUp, fontDown, toggleMirror, exitPrompter,
       setHomeTab,
     },

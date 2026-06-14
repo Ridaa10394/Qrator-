@@ -21,7 +21,8 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import BottomNav from './src/components/BottomNav';
-import { AttachSheet, CameraOverlay, PickerSheet, Toast, VoiceOverlay } from './src/components/Overlays';
+import { AttachSheet, CameraOverlay, PickerSheet, Toast } from './src/components/Overlays';
+import WhisperVoice from './src/components/WhisperVoice';
 import BuildingScreen from './src/screens/BuildingScreen';
 import CoachScreen from './src/screens/CoachScreen';
 import ConnectScreen from './src/screens/ConnectScreen';
@@ -124,7 +125,7 @@ export default function App() {
         {/* overlays (self-hide based on state) */}
         <PickerSheet s={state} a={actions} />
         <AttachSheet s={state} a={actions} />
-        <VoiceOverlay s={state} a={actions} />
+        <WhisperVoice s={state} a={actions} />
         <CameraOverlay s={state} a={actions} />
         <Toast s={state} a={actions} />
 
