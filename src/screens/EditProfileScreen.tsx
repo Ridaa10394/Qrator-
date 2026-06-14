@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableO
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import Orb from '../components/Orb';
+import { DNA_FIELDS } from '../data';
 import { fonts, palette } from '../theme';
 import { ScreenProps } from './props';
 
@@ -65,6 +66,26 @@ export default function EditProfileScreen({ s, a }: ScreenProps) {
             }}
           />
         </View>
+
+        <Text style={{ fontFamily: fonts.uiBold, fontSize: 11.5, letterSpacing: 1, color: palette.faint, marginTop: 8, marginHorizontal: 2 }}>CREATOR DNA</Text>
+        {DNA_FIELDS.map((f) => (
+          <View key={f.key}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginLeft: 2 }}>
+              <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: f.dot }} />
+              <Text style={{ fontFamily: fonts.uiBold, fontSize: 12, color: '#8A8475', letterSpacing: 0.4 }}>{f.label.toUpperCase()}</Text>
+            </View>
+            <TextInput
+              value={s.dnaDraft[f.key] ?? ''}
+              onChangeText={(v) => a.onPDna(f.key, v)}
+              multiline
+              style={{
+                marginTop: 6, borderWidth: 1, borderColor: palette.lineInput, backgroundColor: palette.surface, borderRadius: 14,
+                paddingHorizontal: 15, paddingVertical: 13, fontSize: 14.5, lineHeight: 21, fontFamily: fonts.uiMed, color: palette.body,
+                minHeight: 54, textAlignVertical: 'top',
+              }}
+            />
+          </View>
+        ))}
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import {
+  DnaValues,
   Feature,
   Item,
   Kind,
+  SEED_DNA,
   SEED_ITEMS,
   buildSteps,
   greeting,
@@ -63,6 +65,8 @@ export interface QState {
   sel: Selections;
   profile: Profile;
   pDraft: Partial<Profile>;
+  dna: DnaValues;
+  dnaDraft: Partial<DnaValues>;
   buildStep: number;
   activeTab: Tab;
   homeTab: 'ideas' | 'scripts' | 'seo';
@@ -112,6 +116,8 @@ const initialState: QState = {
     bio: 'Self-taught maker sharing the tools and workflows that actually work.',
   },
   pDraft: {},
+  dna: SEED_DNA,
+  dnaDraft: {},
   buildStep: 0,
   activeTab: 'home',
   homeTab: 'ideas',
@@ -487,11 +493,13 @@ export function useQrator() {
   const toggleType = () => setFn((s) => ({ userType: s.userType === 'new' ? 'established' : 'new' }));
 
   // ---- profile ----
-  const openProfileEdit = () => setFn((s) => ({ screen: 'profileEdit', pDraft: { ...s.profile } }));
+  const openProfileEdit = () => setFn((s) => ({ screen: 'profileEdit', pDraft: { ...s.profile }, dnaDraft: { ...s.dna } }));
   const onP = (field: keyof Profile, v: string) =>
     setFn((s) => ({ pDraft: { ...s.pDraft, [field]: field === 'handle' ? v.replace(/[^a-zA-Z0-9_.-]/g, '') : v } }));
+  const onPDna = (field: keyof DnaValues, v: string) =>
+    setFn((s) => ({ dnaDraft: { ...s.dnaDraft, [field]: v } }));
   const saveProfile = () => {
-    setFn((s) => ({ profile: { ...s.profile, ...s.pDraft }, screen: 'profile' as Screen }));
+    setFn((s) => ({ profile: { ...s.profile, ...s.pDraft }, dna: { ...s.dna, ...s.dnaDraft }, screen: 'profile' as Screen }));
     toast('Profile updated');
   };
   const cancelProfile = () => set({ screen: 'profile' });
@@ -521,7 +529,7 @@ export function useQrator() {
       goSignup, backToLogin, onSu, submitSignup,
       goHandle, backToConnect, onHandle, submitHandle,
       goStarter, toggleSel, submitStarter,
-      openProfileEdit, onP, saveProfile, cancelProfile,
+      openProfileEdit, onP, onPDna, saveProfile, cancelProfile,
       goTab, backHome, openFeature, onChatInput, sendChat, pickImport, removeImport, removePhoto,
       saveItem, openVoice, stopVoice, openCamera, closeCamera, capturePhoto,
       openPicker, closePicker, openAttach, closeAttach,

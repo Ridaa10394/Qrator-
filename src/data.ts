@@ -53,13 +53,30 @@ export const connectPerks = [
   'Nothing is posted without you',
 ];
 
-export const traits = [
-  { label: 'Tone', value: 'Warm, fast-paced, a little nerdy', dot: '#25344F' },
-  { label: 'Signature phrases', value: '“Quick heads up” · “Let’s get into it” · “See you then”', dot: '#632024' },
-  { label: 'Best formats', value: 'Tutorials · Tool round-ups · Honest reviews', dot: '#6F4D38' },
-  { label: 'Audience', value: '22–34 · self-learners & makers', dot: '#617891' },
-  { label: 'Upload rhythm', value: 'Weekly · Tuesday & Friday evenings', dot: '#9A6A4B' },
+export interface DnaValues {
+  tone: string;
+  phrases: string;
+  formats: string;
+  audience: string;
+  rhythm: string;
+}
+
+// Field metadata for the Creator DNA cards (label + accent dot), in display order.
+export const DNA_FIELDS: { key: keyof DnaValues; label: string; dot: string }[] = [
+  { key: 'tone', label: 'Tone', dot: '#25344F' },
+  { key: 'phrases', label: 'Signature phrases', dot: '#632024' },
+  { key: 'formats', label: 'Best formats', dot: '#6F4D38' },
+  { key: 'audience', label: 'Audience', dot: '#617891' },
+  { key: 'rhythm', label: 'Upload rhythm', dot: '#9A6A4B' },
 ];
+
+export const SEED_DNA: DnaValues = {
+  tone: 'Warm, fast-paced, a little nerdy',
+  phrases: '“Quick heads up” · “Let’s get into it” · “See you then”',
+  formats: 'Tutorials · Tool round-ups · Honest reviews',
+  audience: '22–34 · self-learners & makers',
+  rhythm: 'Weekly · Tuesday & Friday evenings',
+};
 
 export const welcomeFacts = [
   { label: 'Voice', value: 'Warm & fast-paced' },
