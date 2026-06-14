@@ -7,14 +7,22 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.qrator.app",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Qrator uses the microphone to transcribe your voice into video ideas and scripts, on-device."
+      }
     },
     "android": {
+      "package": "com.qrator.app",
       "adaptiveIcon": {
         "backgroundColor": "#F2EBDF",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -28,7 +36,13 @@
           "imageWidth": 200,
           "backgroundColor": "#F2EBDF"
         }
-      ]
-    ]
+      ],
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "9e0423d5-30ef-4594-abc7-cf9bb4417bde"
+      }
+    }
   }
 }

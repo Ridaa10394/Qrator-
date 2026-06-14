@@ -2,12 +2,17 @@ import React from 'react';
 import { Text, View } from 'react-native';
 import Icon from '../components/Icon';
 import Orb from '../components/Orb';
-import { buildSteps } from '../data';
+import { buildingSteps } from '../data';
 import { fonts, palette } from '../theme';
 import { ScreenProps } from './props';
 
 export default function BuildingScreen({ s }: ScreenProps) {
-  const steps = buildSteps(s.userType);
+  const steps = buildingSteps({
+    userType: s.userType,
+    channelTitle: s.channelInfo?.title,
+    capDone: s.capDone,
+    capTotal: s.capTotal,
+  });
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30 }}>
       <Orb size={210} />
@@ -33,7 +38,9 @@ export default function BuildingScreen({ s }: ScreenProps) {
                 {done && <Icon d="M5 12.5l4.5 4.5L19 7.5" size={12} color={palette.canvas} strokeWidth={2.6} />}
               </View>
               <Text
+                numberOfLines={1}
                 style={{
+                  flexShrink: 1,
                   fontFamily: active ? fonts.uiBold : fonts.uiSemi, fontSize: 14.5,
                   color: done ? palette.body : active ? palette.ink : palette.faint,
                 }}

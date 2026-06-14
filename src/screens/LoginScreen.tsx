@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 import BrandMark from '../components/BrandMark';
 import Icon from '../components/Icon';
 import { EYE, EYE_OFF } from '../components/icons';
@@ -41,29 +40,6 @@ export default function LoginScreen({ s, a }: ScreenProps) {
           <Text style={{ color: palette.caputMortuum, fontFamily: fonts.uiSemi, fontSize: 13, marginLeft: 3 }}>{s.authError}</Text>
         ) : null}
       </View>
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 22 }}>
-        <View style={{ flex: 1, height: 1, backgroundColor: palette.lineInput }} />
-        <Text style={{ fontFamily: fonts.uiBold, fontSize: 12, color: palette.faintest, letterSpacing: 0.5 }}>OR</Text>
-        <View style={{ flex: 1, height: 1, backgroundColor: palette.lineInput }} />
-      </View>
-
-      <TouchableOpacity
-        activeOpacity={0.85}
-        onPress={a.googleComingSoon}
-        style={{
-          borderWidth: 1, borderColor: palette.lineInput, borderRadius: 16, backgroundColor: palette.surface,
-          paddingVertical: 15, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 11,
-        }}
-      >
-        <Svg width={20} height={20} viewBox="0 0 24 24">
-          <Path fill="#4285F4" d="M22.5 12.2c0-.7-.06-1.4-.18-2.06H12v3.9h5.9a5 5 0 0 1-2.18 3.3v2.74h3.53c2.06-1.9 3.25-4.7 3.25-7.88Z" />
-          <Path fill="#34A853" d="M12 23c2.94 0 5.4-.97 7.2-2.64l-3.53-2.74c-.98.66-2.23 1.05-3.67 1.05-2.82 0-5.2-1.9-6.06-4.46H2.3v2.8A11 11 0 0 0 12 23Z" />
-          <Path fill="#FBBC05" d="M5.94 14.2a6.6 6.6 0 0 1 0-4.2V7.2H2.3a11 11 0 0 0 0 9.8l3.64-2.8Z" />
-          <Path fill="#EA4335" d="M12 5.5c1.6 0 3 .55 4.13 1.62l3.1-3.1A11 11 0 0 0 2.3 7.2l3.64 2.8C6.8 7.4 9.18 5.5 12 5.5Z" />
-        </Svg>
-        <Text style={{ color: palette.ink, fontFamily: fonts.uiBold, fontSize: 15 }}>Continue with Google</Text>
-      </TouchableOpacity>
 
       <Text style={{ textAlign: 'center', fontFamily: fonts.ui, fontSize: 13, color: palette.faint, marginTop: 'auto' }}>
         New to Qrator?{' '}

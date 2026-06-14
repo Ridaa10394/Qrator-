@@ -1,30 +1,34 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Orb from '../components/Orb';
-import { welcomeFacts } from '../data';
+import { dnaToWelcomeFacts } from '../data';
 import { fonts, palette } from '../theme';
 import { ScreenProps } from './props';
 
-export default function WelcomeScreen({ a }: ScreenProps) {
+export default function WelcomeScreen({ s, a }: ScreenProps) {
   const insets = useSafeAreaInsets();
   return (
     <LinearGradient colors={[palette.canvas, palette.canvasAlt]} style={{ flex: 1 }}>
-      <View style={{ flex: 1, paddingTop: insets.top + 34, paddingHorizontal: 30, paddingBottom: 34 }}>
-        <View style={{ flex: 1, justifyContent: 'center' }}>
+      <ScrollView
+        style={{ flex: 1 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: insets.top + 34, paddingHorizontal: 30, paddingBottom: 24 }}
+      >
+        <View>
           <Orb size={64} />
           <Text style={{ fontFamily: fonts.uiBold, fontSize: 12, letterSpacing: 2.5, color: palette.accentLabel, marginTop: 30 }}>STUDIO READY</Text>
           <Text style={{ fontFamily: fonts.display, fontSize: 42, lineHeight: 42, color: palette.ink, letterSpacing: -1, marginTop: 10 }}>
             Welcome,{'\n'}
-            <Text style={{ fontFamily: fonts.displayItalic, color: palette.caputMortuum }}>Alex</Text>.
+            <Text style={{ fontFamily: fonts.displayItalic, color: palette.caputMortuum }}>{(s.profile.name || 'there').split(' ')[0]}</Text>.
           </Text>
           <Text style={{ fontFamily: fonts.ui, fontSize: 16, lineHeight: 24, color: palette.bodyMuted, marginTop: 18, maxWidth: 300 }}>
             Your Creator DNA is set. Everything Qrator writes from here carries your voice — never generic AI.
           </Text>
 
           <View style={{ marginTop: 26, borderTopWidth: 1, borderTopColor: '#DAD0BD' }}>
-            {welcomeFacts.map((f) => (
+            {dnaToWelcomeFacts(s.dna).map((f) => (
               <View
                 key={f.label}
                 style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingVertical: 14, paddingHorizontal: 2, borderBottomWidth: 1, borderBottomColor: '#DAD0BD' }}
@@ -35,6 +39,8 @@ export default function WelcomeScreen({ a }: ScreenProps) {
             ))}
           </View>
         </View>
+      </ScrollView>
+      <View style={{ paddingHorizontal: 30, paddingTop: 12, paddingBottom: insets.bottom + 22 }}>
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={a.enterApp}

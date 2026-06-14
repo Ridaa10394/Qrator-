@@ -11,7 +11,7 @@ export default function EditorScreen({ s, a }: ScreenProps) {
   const title = ({ idea: 'Edit ideas', script: 'Edit script', seo: 'Edit SEO' } as Record<string, string>)[k || ''] || 'Edit';
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: palette.canvas }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: palette.canvas }} behavior="padding" keyboardVerticalOffset={0}>
       <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: palette.line }}>
         <TouchableOpacity onPress={a.cancelEdit}>
           <Text style={{ fontFamily: fonts.uiSemi, fontSize: 15, color: palette.bodyMuted }}>Cancel</Text>
@@ -26,15 +26,30 @@ export default function EditorScreen({ s, a }: ScreenProps) {
         <Field label="TITLE" value={d.title || ''} onChange={(v) => a.setDraft('title', v)} bold />
 
         {k === 'idea' && (
-          <Field label="IDEAS · one per line" value={d.ideasText || ''} onChange={(v) => a.setDraft('ideasText', v)} multiline rows={7} />
+          <>
+            {(d.ideaCards || []).map((c, i) => (
+              <View key={i} style={cardStyle}>
+                <CardHead label={`IDEA ${i + 1}`} onRemove={() => a.removeIdeaCard(i)} />
+                <Field label="TITLE" value={c.title} onChange={(v) => a.setIdeaCard(i, 'title', v)} bold />
+                <Field label="ANGLE" value={c.angle} onChange={(v) => a.setIdeaCard(i, 'angle', v)} multiline rows={2} />
+                <Field label="WHY NOW" value={c.why_now || ''} onChange={(v) => a.setIdeaCard(i, 'why_now', v)} multiline rows={2} />
+              </View>
+            ))}
+            <AddButton label="Add idea" onPress={a.addIdeaCard} />
+          </>
         )}
 
         {k === 'script' && (
           <>
-            <Field label="HOOK" value={d.hook || ''} onChange={(v) => a.setDraft('hook', v)} multiline rows={3} />
-            <Field label="INTRO" value={d.intro || ''} onChange={(v) => a.setDraft('intro', v)} multiline rows={3} />
-            <Field label="MAIN POINTS · one per line" value={d.pointsText || ''} onChange={(v) => a.setDraft('pointsText', v)} multiline rows={5} />
-            <Field label="CALL TO ACTION" value={d.cta || ''} onChange={(v) => a.setDraft('cta', v)} multiline rows={3} />
+            {(d.segments || []).map((sg, i) => (
+              <View key={i} style={cardStyle}>
+                <CardHead label={`SEGMENT ${i + 1}`} onRemove={() => a.removeSegment(i)} />
+                <Field label="LABEL" value={sg.label} onChange={(v) => a.setSegment(i, 'label', v)} />
+                <Field label="SAY · read on camera" value={sg.say} onChange={(v) => a.setSegment(i, 'say', v)} multiline rows={3} />
+                <Field label="DIRECTION · not spoken" value={sg.direction || ''} onChange={(v) => a.setSegment(i, 'direction', v)} multiline rows={2} />
+              </View>
+            ))}
+            <AddButton label="Add segment" onPress={a.addSegment} />
           </>
         )}
 
@@ -42,10 +57,43 @@ export default function EditorScreen({ s, a }: ScreenProps) {
           <>
             <Field label="DESCRIPTION" value={d.desc || ''} onChange={(v) => a.setDraft('desc', v)} multiline rows={5} />
             <Field label="HASHTAGS · comma separated" value={d.tagsText || ''} onChange={(v) => a.setDraft('tagsText', v)} multiline rows={3} tags />
+            <Field label="THUMBNAIL · visual" value={d.thumbVisual || ''} onChange={(v) => a.setDraft('thumbVisual', v)} multiline rows={2} />
+            <Field label="THUMBNAIL · text overlay" value={d.thumbText || ''} onChange={(v) => a.setDraft('thumbText', v)} />
           </>
         )}
       </ScrollView>
     </KeyboardAvoidingView>
+  );
+}
+
+const cardStyle = {
+  borderWidth: 1,
+  borderColor: palette.line,
+  backgroundColor: palette.surface,
+  borderRadius: 16,
+  padding: 13,
+  gap: 12,
+} as const;
+
+function CardHead({ label, onRemove }: { label: string; onRemove: () => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Text style={{ fontFamily: fonts.uiExtra, fontSize: 11.5, letterSpacing: 0.8, color: palette.accentLabel }}>{label}</Text>
+      <TouchableOpacity onPress={onRemove} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+        <Text style={{ fontFamily: fonts.uiBold, fontSize: 12.5, color: palette.caputMortuum }}>Remove</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      style={{ borderWidth: 1, borderColor: palette.lineInput, borderStyle: 'dashed', borderRadius: 14, paddingVertical: 13, alignItems: 'center' }}
+    >
+      <Text style={{ fontFamily: fonts.uiBold, fontSize: 14, color: palette.coffee }}>+ {label}</Text>
+    </TouchableOpacity>
   );
 }
 

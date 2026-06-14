@@ -1,13 +1,13 @@
 import { LinearGradient } from 'expo-linear-gradient';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform, ScrollView, Text, TextInput, TouchableOpacity, View,
+  Keyboard, ScrollView, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import Icon from '../components/Icon';
 import Orb from '../components/Orb';
-import { ICON, Item, featMeta, kindMeta } from '../data';
+import { ICON, Item, estDuration, featMeta, formatTs, kindMeta, scriptSegmentsView } from '../data';
 import { Message } from '../state/useQrator';
 import { fonts, palette } from '../theme';
 import { ScreenProps } from './props';
@@ -26,12 +26,25 @@ export default function FeatureChatScreen({ s, a }: ScreenProps) {
     return () => clearTimeout(t);
   }, [messages.length]);
 
+  // Manual keyboard avoidance — resets cleanly on hide (incl. programmatic Keyboard.dismiss()),
+  // which the built-in KeyboardAvoidingView didn't on Android (left a gap below the input).
+  const [kb, setKb] = useState(0);
+  useEffect(() => {
+    const subs = [
+      Keyboard.addListener('keyboardDidShow', (e) => setKb(e.endCoordinates?.height ?? 0)),
+      Keyboard.addListener('keyboardWillShow', (e) => setKb(e.endCoordinates?.height ?? 0)),
+      Keyboard.addListener('keyboardDidHide', () => setKb(0)),
+      Keyboard.addListener('keyboardWillHide', () => setKb(0)),
+    ];
+    return () => subs.forEach((sub) => sub.remove());
+  }, []);
+
   const sendActive = !!((s.chatInput && s.chatInput.trim()) || s.pendingPhoto || s.pendingImport);
   const pImp = s.pendingImport ? s.items[s.pendingImport] : null;
   const pImpKm = pImp ? kindMeta(pImp.kind) : null;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={{ flex: 1, paddingBottom: kb }}>
       {/* header */}
       <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 12, backgroundColor: palette.canvas, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: palette.line }}>
         <TouchableOpacity onPress={a.backHome} style={{ width: 38, height: 38, borderRadius: 13, borderWidth: 1, borderColor: palette.line, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center' }}>
@@ -84,14 +97,15 @@ export default function FeatureChatScreen({ s, a }: ScreenProps) {
           <TouchableOpacity onPress={a.openAttach} style={{ width: 46, height: 46, borderRadius: 15, borderWidth: 1, borderColor: palette.lineInput, backgroundColor: palette.surface, alignItems: 'center', justifyContent: 'center' }}>
             <Icon d="M12 6v12M6 12h12" size={22} color={palette.caputMortuum} strokeWidth={2.3} />
           </TouchableOpacity>
-          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineInput, borderRadius: 16, paddingLeft: 15, paddingRight: 6, minHeight: 46 }}>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', backgroundColor: palette.surface, borderWidth: 1, borderColor: palette.lineInput, borderRadius: 16, paddingLeft: 15, paddingRight: 6, paddingVertical: 6, minHeight: 46 }}>
             <TextInput
               value={s.chatInput}
               onChangeText={a.onChatInput}
-              onSubmitEditing={a.sendChat}
               placeholder={placeholderFor(s.feature)}
               placeholderTextColor="#B6AC97"
-              style={{ flex: 1, fontFamily: fonts.ui, fontSize: 14.5, color: palette.ink, paddingVertical: 8 }}
+              multiline
+              // grows line-by-line up to ~4 lines (lineHeight 20 × 4 + padding ≈ 94), then scrolls internally
+              style={{ flex: 1, fontFamily: fonts.ui, fontSize: 14.5, lineHeight: 20, color: palette.ink, paddingTop: 7, paddingBottom: 7, maxHeight: 96 }}
             />
             <TouchableOpacity onPress={a.openVoice} style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: '#EDE4D3', alignItems: 'center', justifyContent: 'center' }}>
               <Svg width={17} height={17} viewBox="0 0 24 24" fill="none">
@@ -105,7 +119,7 @@ export default function FeatureChatScreen({ s, a }: ScreenProps) {
           </TouchableOpacity>
         </View>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -197,11 +211,15 @@ function GeneratedCard({ it, saved, a }: { it: Item; saved: boolean; a: ScreenPr
           <Text style={{ fontFamily: fonts.displaySemi, fontSize: 18, color: palette.ink, marginBottom: 12, lineHeight: 22, letterSpacing: -0.2 }}>{it.title}</Text>
 
           {it.kind === 'idea' && (
-            <View style={{ gap: 10 }}>
-              {(it.ideas || []).map((t, i) => (
+            <View style={{ gap: 14 }}>
+              {(it.ideaCards?.length ? it.ideaCards : (it.ideas || []).map((t) => ({ title: t, angle: '', why_now: undefined }))).map((c, i) => (
                 <View key={i} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start' }}>
                   <NumBadge n={i + 1} />
-                  <Text style={{ flex: 1, fontFamily: fonts.uiSemi, fontSize: 14.5, lineHeight: 20, color: palette.body }}>{t}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: fonts.uiBold, fontSize: 14.5, lineHeight: 20, color: palette.ink }}>{c.title}</Text>
+                    {!!c.angle && <Text style={{ fontFamily: fonts.ui, fontSize: 13, lineHeight: 19, color: palette.bodyMuted, marginTop: 3 }}>{c.angle}</Text>}
+                    {!!c.why_now && <Text style={{ fontFamily: fonts.uiSemi, fontSize: 11.5, lineHeight: 17, color: palette.accentLabel, marginTop: 4 }}>WHY NOW · {c.why_now}</Text>}
+                  </View>
                 </View>
               ))}
             </View>
@@ -209,19 +227,21 @@ function GeneratedCard({ it, saved, a }: { it: Item; saved: boolean; a: ScreenPr
 
           {it.kind === 'script' && (
             <View style={{ gap: 12 }}>
-              <Block label="HOOK"><Text style={scriptBody}>{it.hook}</Text></Block>
-              <Block label="INTRO"><Text style={[scriptBody, { fontFamily: fonts.ui, color: palette.bodyMuted }]}>{it.intro}</Text></Block>
-              <Block label="MAIN POINTS">
-                <View style={{ gap: 8 }}>
-                  {(it.points || []).map((t, i) => (
-                    <View key={i} style={{ flexDirection: 'row', gap: 9, alignItems: 'flex-start' }}>
-                      <NumBadge n={i + 1} small />
-                      <Text style={{ flex: 1, fontFamily: fonts.uiMed, fontSize: 14, lineHeight: 20, color: palette.bodyMuted }}>{t}</Text>
-                    </View>
-                  ))}
+              <Text style={{ fontFamily: fonts.uiSemi, fontSize: 12, color: palette.faint, marginTop: -4 }}>
+                ~{formatTs(estDuration(it))} on camera · {scriptSegmentsView(it).length} segments
+              </Text>
+              {scriptSegmentsView(it).map((sg, i) => (
+                <View key={i} style={{ borderLeftWidth: 2, borderLeftColor: '#E0D4BF', paddingLeft: 11 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+                    <Text style={{ fontFamily: fonts.uiExtra, fontSize: 11, color: palette.coffee, backgroundColor: '#EDE4D3', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1, overflow: 'hidden' }}>{sg.ts}</Text>
+                    <Text style={{ fontFamily: fonts.uiBold, fontSize: 10.5, letterSpacing: 0.5, color: palette.faint }}>{sg.label.toUpperCase()}</Text>
+                  </View>
+                  <Text style={scriptBody}>{sg.say}</Text>
+                  {!!sg.direction && (
+                    <Text style={{ fontFamily: fonts.uiMed, fontSize: 12.5, lineHeight: 18, color: palette.slateGray, marginTop: 4 }}>🎬 {sg.direction}</Text>
+                  )}
                 </View>
-              </Block>
-              <Block label="CALL TO ACTION" labelColor={palette.caputMortuum}><Text style={scriptBody}>{it.cta}</Text></Block>
+              ))}
               <TouchableOpacity
                 onPress={() => { a.saveItem(it.id); a.promptFromScript(it.id); }}
                 style={{ borderWidth: 1, borderColor: '#DDD0BC', backgroundColor: '#F4ECDD', borderRadius: 12, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
@@ -246,6 +266,16 @@ function GeneratedCard({ it, saved, a }: { it: Item; saved: boolean; a: ScreenPr
                   ))}
                 </View>
               </Block>
+              {it.thumbnail && (
+                <Block label="THUMBNAIL CONCEPT">
+                  <Text style={{ fontFamily: fonts.ui, fontSize: 14, lineHeight: 21, color: palette.bodyMuted }}>{it.thumbnail.visual}</Text>
+                  {!!it.thumbnail.text_overlay && (
+                    <View style={{ alignSelf: 'flex-start', marginTop: 7, backgroundColor: palette.ink, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 }}>
+                      <Text style={{ fontFamily: fonts.uiExtra, fontSize: 13, color: palette.canvas, letterSpacing: 0.3 }}>{it.thumbnail.text_overlay}</Text>
+                    </View>
+                  )}
+                </Block>
+              )}
             </View>
           )}
         </View>

@@ -4,19 +4,45 @@ import { palette } from './theme';
 export type Kind = 'idea' | 'script' | 'seo';
 export type Feature = 'idea' | 'script' | 'seo' | 'teleprompter';
 
+// A single beat of a camera-ready script. `say` is read verbatim off the teleprompter;
+// `direction` is a delivery/visual cue and is NOT spoken aloud.
+export interface ScriptSegment {
+  label: string;
+  say: string;
+  direction?: string;
+}
+
+// A richer brainstorm idea (the Generation prompt's idea shape).
+export interface IdeaCard {
+  title: string;
+  angle: string;
+  why_now?: string;
+}
+
+export interface ThumbnailConcept {
+  visual: string;
+  text_overlay: string;
+}
+
 export interface Item {
   id: string;
   kind: Kind;
   title: string;
   meta: string;
-  ideas?: string[];
-  hook?: string;
+  // idea
+  ideaCards?: IdeaCard[]; // rich ideas (title/angle/why_now)
+  ideas?: string[]; // legacy flat ideas (SEED items / offline)
+  // script
+  segments?: ScriptSegment[]; // timestamped, camera-ready script
+  hook?: string; // legacy script fields (SEED items / back-compat)
   intro?: string;
   points?: string[];
   cta?: string;
+  // seo
   seoTitle?: string;
   desc?: string;
   tags?: string[];
+  thumbnail?: ThumbnailConcept;
 }
 
 // SVG path data (24x24 viewBox) — matches the design icons.
@@ -53,48 +79,121 @@ export const connectPerks = [
   'Nothing is posted without you',
 ];
 
-export interface DnaValues {
-  tone: string;
-  phrases: string;
-  formats: string;
-  audience: string;
-  rhythm: string;
+// ---- Creator DNA (output of the analyze-dna Edge Function) ----
+export interface CreatorDNA {
+  niche: string | null;
+  target_audience: string | null;
+  tone: { value: string; evidence: string[] } | null;
+  catchphrases: { phrase: string; evidence: string[] }[];
+  intro_style: { pattern: string; evidence: string[] } | null;
+  outro_style: { pattern: string; evidence: string[] } | null;
+  signature_vocabulary: { words: string[]; evidence: string[] } | null;
+  video_formats: { format: string; evidence: string[] }[];
+  title_patterns: { observations: string[]; examples: string[] } | null;
 }
 
-// Field metadata for the Creator DNA cards (label + accent dot), in display order.
-export const DNA_FIELDS: { key: keyof DnaValues; label: string; dot: string }[] = [
-  { key: 'tone', label: 'Tone', dot: '#25344F' },
-  { key: 'phrases', label: 'Signature phrases', dot: '#632024' },
-  { key: 'formats', label: 'Best formats', dot: '#6F4D38' },
-  { key: 'audience', label: 'Audience', dot: '#617891' },
-  { key: 'rhythm', label: 'Upload rhythm', dot: '#9A6A4B' },
-];
+export interface ChannelInfo {
+  title: string;
+  handle: string;
+  thumbnail: string | null;
+  subscribers: number;
+  videoCount: number;
+  analyzedVideos: number;
+}
 
-export const SEED_DNA: DnaValues = {
-  tone: 'Warm, fast-paced, a little nerdy',
-  phrases: '“Quick heads up” · “Let’s get into it” · “See you then”',
-  formats: 'Tutorials · Tool round-ups · Honest reviews',
-  audience: '22–34 · self-learners & makers',
-  rhythm: 'Weekly · Tuesday & Friday evenings',
-};
+export interface DnaTrait { label: string; value: string; dot: string }
 
-export const welcomeFacts = [
-  { label: 'Voice', value: 'Warm & fast-paced' },
-  { label: 'Best formats', value: 'Tutorials, round-ups' },
-  { label: 'Cadence', value: 'Twice weekly' },
-];
+// Map the analyzed DNA into the {label,value,dot} cards the Profile screen renders.
+export function dnaToTraits(dna: CreatorDNA | null, cadence?: string | null): DnaTrait[] {
+  if (!dna) return [];
+  const out: DnaTrait[] = [];
+  if (dna.tone?.value) out.push({ label: 'Tone', value: dna.tone.value, dot: '#25344F' });
+  if (dna.catchphrases?.length)
+    out.push({ label: 'Signature phrases', value: dna.catchphrases.map((c) => `“${c.phrase}”`).join(' · '), dot: '#632024' });
+  if (dna.video_formats?.length)
+    out.push({ label: 'Best formats', value: dna.video_formats.map((f) => f.format).join(' · '), dot: '#6F4D38' });
+  if (dna.target_audience) out.push({ label: 'Audience', value: dna.target_audience, dot: '#617891' });
+  if (cadence) out.push({ label: 'Upload rhythm', value: cadence, dot: '#9A6A4B' });
+  return out;
+}
 
-export const coachFeed = [
-  { icon: 'M4 19V5M4 19h16M8 16l3.5-4 3 2.5L20 8', iconColor: '#6F4D38', iconBg: '#EFE6DA', title: 'Tutorials beat reviews by 30%', body: "Lean into how-to formats this month — they're your strongest.", time: '2h' },
-  { icon: 'M12 7v5l3 2M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18Z', iconColor: '#25344F', iconBg: '#E7ECF1', title: 'Post between 6–8 PM', body: 'Your last 9 uploads in this window got 2.1× first-hour views.', time: 'Today' },
-  { icon: 'M6 7l1 13h10l1-13M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2', iconColor: '#632024', iconBg: '#F0E2E2', title: 'Tighten your cold open', body: 'Hooks under 8 seconds keep 22% more viewers watching.', time: 'Yesterday' },
-  { icon: 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5L12 3Z', iconColor: '#9A6A4B', iconBg: '#EFE6DA', title: '1 upload from a 3-week streak', body: 'Consistency compounds — keep the momentum going.', time: '2d' },
-];
+// Map the DNA into the 3 {label,value} facts the Welcome screen renders.
+export function dnaToWelcomeFacts(dna: CreatorDNA | null): { label: string; value: string }[] {
+  if (!dna) return [];
+  const out: { label: string; value: string }[] = [];
+  if (dna.tone?.value) out.push({ label: 'Voice', value: dna.tone.value });
+  if (dna.video_formats?.length)
+    out.push({ label: 'Best formats', value: dna.video_formats.slice(0, 2).map((f) => f.format).join(', ') });
+  if (dna.niche) out.push({ label: 'Niche', value: dna.niche });
+  return out;
+}
+
+// ---- editable DNA (the 5 human-readable fields shown on Profile) ----
+export interface DnaDraft { tone: string; phrases: string; formats: string; audience: string; rhythm: string }
+
+export function dnaToDraft(dna: CreatorDNA | null, cadence?: string | null): DnaDraft {
+  return {
+    tone: dna?.tone?.value || '',
+    phrases: (dna?.catchphrases || []).map((c) => c.phrase).join(' · '),
+    formats: (dna?.video_formats || []).map((f) => f.format).join(' · '),
+    audience: dna?.target_audience || '',
+    rhythm: cadence || '',
+  };
+}
+
+const splitList = (s: string) => s.split(/[·\n,]/).map((x) => x.trim()).filter(Boolean);
+
+// Merge the edited fields back into a CreatorDNA, preserving evidence/other fields from the base.
+export function draftToDna(draft: DnaDraft, base: CreatorDNA | null): CreatorDNA {
+  return {
+    niche: base?.niche ?? null,
+    target_audience: draft.audience.trim() || null,
+    tone: draft.tone.trim() ? { value: draft.tone.trim(), evidence: base?.tone?.evidence || [] } : base?.tone ?? null,
+    catchphrases: splitList(draft.phrases).map((phrase) => ({ phrase, evidence: [] })),
+    intro_style: base?.intro_style ?? null,
+    outro_style: base?.outro_style ?? null,
+    signature_vocabulary: base?.signature_vocabulary ?? null,
+    video_formats: splitList(draft.formats).map((format) => ({ format, evidence: [] })),
+    title_patterns: base?.title_patterns ?? null,
+  };
+}
+
+// ---- live Trends (output of the `trends` Edge Function) ----
+// A grounded "what to make next" opportunity: synthesized from real search demand +
+// recently-trending videos in the creator's niche, tuned to their DNA.
+export interface TrendCard {
+  title: string;
+  hook: string;
+  why_now: string;
+  format: string;
+  search_terms: string[]; // real autocomplete queries that prove demand
+  evidence: string[]; // real trending videos that prove momentum
+  prompt_seed: string; // ready-to-send topic for Brainstorm
+}
 
 export function buildSteps(userType: 'new' | 'established') {
   return userType === 'new'
     ? ['Setting your starter tone', 'Sketching formats to try', 'Drafting your audience', 'Shaping your signature voice', 'Finishing your starter DNA']
-    : ['Reading 247 video titles', 'Studying your tone & pacing', 'Mapping your top formats', 'Profiling your audience', 'Finding your signature phrases'];
+    : ['Reading your channel', 'Fetching captions on-device', 'Distilling your Creator DNA'];
+}
+
+// Real, data-driven labels for the established-creator build screen. Each entry maps 1:1 to a
+// real pipeline phase (channel-metadata → on-device captions → analyze-dna), with live numbers
+// pulled from state — no hardcoded counts.
+export function buildingSteps(args: {
+  userType: 'new' | 'established';
+  channelTitle?: string | null;
+  capDone?: number;
+  capTotal?: number;
+}): string[] {
+  if (args.userType === 'new') return buildSteps('new');
+  const total = args.capTotal || 0;
+  const done = args.capDone || 0;
+  return [
+    args.channelTitle ? `Reading ${args.channelTitle}` : 'Reading your channel',
+    total ? `Fetching captions · ${done}/${total}` : 'Fetching captions on-device',
+    'Distilling your Creator DNA',
+  ];
 }
 
 export function greeting(f: Feature) {
@@ -105,54 +204,88 @@ export function greeting(f: Feature) {
   } as Record<string, string>)[f];
 }
 
-const titleCase = (s: string) => (s || '').replace(/\b\w/g, (c) => c.toUpperCase());
+// ---- script timing (timestamps computed deterministically from word count) ----
+const WPM = 140; // average spoken pace
 
-export function makeItem(f: Feature, prompt: string, id: string, src: Item | null): Item {
-  const p = (prompt || 'your topic').trim();
-  const fromKind = src ? src.kind : null;
-  if (f === 'idea') {
-    const title = src ? 'Spin-offs from "' + p + '"' : 'Ideas: ' + titleCase(p);
-    const base =
-      fromKind === 'script'
-        ? [`A follow-up to "${p}"`, `The mistakes I made in "${p}"`, `"${p}" — 6 months later`, `Reacting to your comments on "${p}"`]
-        : [`The honest truth about ${p} (no hype)`, `I tested ${p} for 7 days — here's what happened`, `${p}: 5 things nobody tells you`, `Turn ${p} into a weekend project`];
-    return { id, kind: 'idea', title, meta: 'Just now', ideas: base };
-  }
-  if (f === 'script') {
-    return {
-      id,
-      kind: 'script',
-      title: titleCase(p),
-      meta: 'Just now',
-      hook: `What if ${p} is way simpler than everyone makes it look? I spent a week finding out.`,
-      intro: "Quick heads up: no sponsors, just what actually worked. Let's get into it.",
-      points: [`Why ${p} matters more in 2026`, 'The one mistake beginners always make', 'My exact step-by-step setup', 'The result, with real numbers'],
-      cta: "If this helped, subscribe — next week I'm going deeper. See you then.",
-    };
-  }
-  // seo
-  return {
-    id,
-    kind: 'seo',
-    title: titleCase(p),
-    meta: 'Just now',
-    seoTitle: `${titleCase(p)} — The Honest Guide (2026)`,
-    desc: `Everything I learned about ${p}, in one video. Full breakdown, timestamps and resources below. No fluff, no sponsors.`,
-    tags: ['#' + p.replace(/[^a-z0-9]/gi, '').toLowerCase().slice(0, 16), '#youtube', '#creator', '#howto', '#2026'],
-  };
+export interface SegmentView extends ScriptSegment {
+  startSec: number;
+  ts: string; // "m:ss"
+}
+
+const words = (t?: string) => (t || '').trim().split(/\s+/).filter(Boolean).length;
+
+// Resolve an item's script into segments — synthesizing them from legacy hook/intro/points/cta
+// so older scripts (SEED `s1`, pre-migration rows) still render in the new card/prompter.
+export function segmentsOf(it: Item): ScriptSegment[] {
+  if (it.segments?.length) return it.segments;
+  const segs: ScriptSegment[] = [];
+  if (it.hook) segs.push({ label: 'Hook', say: it.hook });
+  if (it.intro) segs.push({ label: 'Intro', say: it.intro });
+  (it.points || []).forEach((p, i) => segs.push({ label: `Point ${i + 1}`, say: p }));
+  if (it.cta) segs.push({ label: 'Call to action', say: it.cta });
+  return segs;
+}
+
+export function formatTs(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+// Segments with a running start-timestamp (estimated from cumulative spoken words).
+export function scriptSegmentsView(it: Item): SegmentView[] {
+  let acc = 0;
+  return segmentsOf(it).map((sg) => {
+    const startSec = acc;
+    acc += Math.max(2, Math.round((words(sg.say) / WPM) * 60));
+    return { ...sg, startSec, ts: formatTs(startSec) };
+  });
+}
+
+export function estDuration(it: Item): number {
+  return Math.round((segmentsOf(it).reduce((n, sg) => n + words(sg.say), 0) / WPM) * 60);
 }
 
 export function scriptText(it: Item): string[] {
-  const parts: string[] = [];
-  if (it.hook) parts.push(it.hook);
-  if (it.intro) parts.push(it.intro);
-  (it.points || []).forEach((p) => parts.push(p));
-  if (it.cta) parts.push(it.cta);
-  return parts;
+  return segmentsOf(it).map((sg) => sg.say);
 }
 
 export function wordCount(it: Item) {
   return scriptText(it).join(' ').split(/\s+/).filter(Boolean).length;
+}
+
+// ---- Supabase `items` row <-> Item mappers ----
+// Generated content is stored Item-friendly in `content` jsonb, so mapping stays trivial.
+export function rowToItem(row: any): Item {
+  const c = row?.content || {};
+  const base: Item = {
+    id: row.id,
+    kind: row.kind,
+    title: row.title || c.title || c.seoTitle || 'Untitled',
+    meta: 'Saved',
+  };
+  if (row.kind === 'idea') base.ideaCards = c.ideas || c.ideaCards || [];
+  if (row.kind === 'script') base.segments = c.segments || [];
+  if (row.kind === 'seo') {
+    base.seoTitle = c.seoTitle || row.title;
+    base.desc = c.desc;
+    base.tags = c.tags || [];
+    base.thumbnail = c.thumbnail;
+  }
+  return base;
+}
+
+export function itemToContent(it: Item): Record<string, unknown> {
+  if (it.kind === 'idea') return { title: it.title, ideas: it.ideaCards || (it.ideas || []).map((t) => ({ title: t, angle: '', why_now: '' })) };
+  if (it.kind === 'script') return { title: it.title, segments: segmentsOf(it) };
+  return { seoTitle: it.seoTitle || it.title, desc: it.desc || '', tags: it.tags || [], thumbnail: it.thumbnail || null };
+}
+
+// A compact text rendering of an item, used when it's imported as the source for another feature.
+export function itemToSourceText(it: Item): string {
+  if (it.kind === 'idea') return `Ideas: ${(it.ideaCards || []).map((c) => c.title).join('; ') || (it.ideas || []).join('; ')}`;
+  if (it.kind === 'script') return `Script "${it.title}":\n${scriptText(it).join(' ')}`;
+  return `SEO "${it.seoTitle || it.title}": ${it.desc || ''}`;
 }
 
 // What each feature is allowed to import (per the user's spec):
@@ -162,31 +295,6 @@ export const importAllowed: Record<Feature, Kind[]> = {
   script: ['idea'],
   seo: ['idea', 'script'],
   teleprompter: [],
-};
-
-export const SEED_ITEMS: Record<string, Item> = {
-  i1: {
-    id: 'i1', kind: 'idea', title: 'Morning routine video ideas', meta: 'Edited 5d ago',
-    ideas: [
-      'I tried the viral 5-to-9 routine for a week',
-      "The lazy person's morning routine that actually works",
-      'Morning routines of people who hate mornings',
-      'What 30 days of 5am wake-ups did to me',
-    ],
-  },
-  s1: {
-    id: 's1', kind: 'script', title: '7 Notion templates that run my life', meta: 'Edited 2d ago',
-    hook: "I haven't opened a to-do app in 8 months — these 7 Notion templates replaced all of them.",
-    intro: "Quick heads up: none of these are paid. Let's get into it.",
-    points: ['The dashboard that opens my whole day', 'A content calendar that fills itself', 'The 2-minute weekly review', 'Finance tracker my accountant loves'],
-    cta: "Templates are free in the description — grab them and tell me which one you'd use. See you then.",
-  },
-  q1: {
-    id: 'q1', kind: 'seo', title: 'Cheap gear that looks expensive', meta: 'Edited 1w ago',
-    seoTitle: 'Cheap Camera Gear That Looks Expensive (2026)',
-    desc: "I shot an entire video on budget gear to prove price isn't everything. Full list + sample footage below. No sponsors.",
-    tags: ['#filmmaking', '#budgetgear', '#contentcreator', '#cameragear', '#youtubesetup'],
-  },
 };
 
 export const paletteRef = palette;
